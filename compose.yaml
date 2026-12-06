@@ -1,0 +1,37 @@
+name: esports-coach-platform
+
+x-postgres: &postgres
+  image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 15
+    start_period: 5s
+
+services:
+  db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: coach
+      POSTGRES_DB: esports_coach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run env:init}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - dev-data:/var/lib/postgresql/data
+
+  db-test:
+    <<: *postgres
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: coach_test
+      POSTGRES_DB: esports_coach_test
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Run npm run env:init}
+    ports:
+      - "127.0.0.1:55433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+
+volumes:
+  dev-data:

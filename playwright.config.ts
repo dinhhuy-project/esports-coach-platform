@@ -1,0 +1,17 @@
+import "dotenv/config";
+import { defineConfig } from "@playwright/test";
+import { testDatabaseUrl } from "./tests/database";
+
+const baseURL = "http://127.0.0.1:4173";
+
+export default defineConfig({
+  testDir: "./tests/e2e",
+  forbidOnly: Boolean(process.env.CI),
+  use: { baseURL, browserName: "chromium", trace: "retain-on-failure" },
+  webServer: {
+    command: "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4173",
+    url: baseURL,
+    env: { DATABASE_URL: testDatabaseUrl() },
+    reuseExistingServer: false,
+  },
+});

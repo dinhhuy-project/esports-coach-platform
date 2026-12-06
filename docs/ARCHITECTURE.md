@@ -1,0 +1,66 @@
+# Architecture and data contract
+
+## Defaults and boundaries
+Use Next.js App Router + TypeScript strict + PostgreSQL 16 + Prisma + Zod. Tailwind/shadcn, Recharts, Vitest, Playwright. Default local Docker Compose for development. Choose compatible Node LTS and dependency versions at M00, document versions; do not blindly install latest. Runtime Node for Prisma/Riot endpoints. Use a local worker or explicitly resumed bounded batches for sync; no promise of background processing without a running worker. Default release topology: app + worker + private DB in local Docker, HTTPS tunnel to web app only; Vercel + managed DB is alternative. Final topology needs user approval; never publish PostgreSQL directly or disable TLS over public networks.
+
+## Directory ownership
+`src/app/` pages, thin route handlers; `src/modules/<domain>/` application services, typed repositories and validation; `src/engines/` pure scoring, synergy, lineup, tactical, draft; `src/integrations/riot/`, `src/integrations/data-dragon/` transport/adapters; `src/config/` versioned weights/rules; `src/lib/` auth/db/errors; `src/jobs/` sync runner; `src/components/` UI; `tests/fixtures/`, `tests/unit/`, `tests/integration/`, `tests/e2e/`; `prisma/` schema/migrations/seed. Avoid duplicate business logic in client and server. Engines may share types but do not import Next.js, Prisma or fetch.
+
+## Logical relational model (17 proposed tables)
+| Table | Core fields / keys |
+|---|---|
+| users | id, unique email, auth data/timestamps; auth adapter may need extra tables |
+| teams | id, owner_id, name, kind HOME/OPPONENT, region; max one home team per owner in simplified V1 |
+| players | id, owner_id, display_name, game_name, tag_line, puuid nullable, platform, rank metadata; unique owner+puuid where non-null |
+| team_rosters | team_id, player_id, primary_role, eligible_roles, active_from, active_to; unique active team+player; transactional six-player cap on HOME |
+| player_role_profiles | player_id, role, performance, consistency, phase ratings, radar, champion_pool JSONB, sample_size, evidence/coverage, confidence, algorithm_version, computed_at; unique player+role for current view |
+| player_synergies | canonical ordered player A/B, roles A/B, games_together, observed, predicted, combined, evidence, confidence, version; unique canonical pair+roles |
+| champions | canonical numeric Riot champion key, slug/name, catalog version, tactical_profiles JSONB versioned by patch/source; missing tags nullable |
+| matches | id, owner_id, external_match_id, source, queue_id, patch, duration_seconds, played_at, winning_side; unique owner+external_match_id for Riot data |
+| match_participants | match_id, participant_slot, player_id nullable, external_puuid, side, role nullable, champion_id, raw/normalized stats, phase_metrics JSONB; unique match+slot; keep all 10 participants |
+| match_timelines | unique match_id, raw JSONB or bounded normalized frames/events, fetched_at, status; distinguish absent and failed |
+| sync_jobs | owner_id, player_id, status, cursor, counters, retry_at, lease_until, attempts, error_code, timestamps; durable match-level checkpoint in JSONB or child table if justified |
+| matchup_preparations | owner_id, own_team_id, opponent_team_id, series_id nullable, selected_lineup_id nullable, layers1–4 JSONB, evidence snapshot, status, revision, created/updated |
+| lineup_options | preparation_id, objective, scores JSONB, confidence, explanation, status, revision, snapshot |
+| lineup_members | lineup_id, player_id, assigned_role nullable for bench, is_starter; unique lineup+player and starter role per lineup |
+| match_series | owner_id, own_team_id, opponent_team_id, best_of, ruleset_version, confirmed_game_picks JSONB with game index/side/10 champion IDs/provenance/revision |
+| draft_plans | preparation_id, series_id nullable, lineup_id, game_number, own_side, mode, status, revision, assignments JSONB, locked_snapshot, analysis snapshot |
+| draft_actions | draft_id, sequence_number, action_type, side, champion_id; unique draft+sequence; enforce rules in transaction |
+
+Use owner-scoped data consistently (including cached match data). Foreign keys must not enable cross-owner access; service checks nested IDs, plus compound FKs where practical. Matchup.selected_lineup must belong to matchup. Avoid cascade deletion of confirmed snapshots: archive or restrict. Add DB checks for score/duration ranges where meaningful. Partial unique constraints/transaction locks can be implemented by explicit SQL migrations if Prisma schema cannot represent them; document and test. Index match history (owner,played_at), participants (player,role), rosters (team,active_to), jobs (status,retry_at), preparations (owner,created_at), drafts (series,game_number). Use migrations, not production db push. Test concurrency for roster cap and draft revision. Confirmed snapshot includes input IDs, scores, source/filter/time, champion rules version and algorithm version; changes create new revision/clone.
+
+## API contract (proposed paths; align to existing app if needed)
+Prefix `/api/v1`; private by default. JSON error `{error:{code,message,details?},requestId}`. Status 400/422 validation, 401 unauthenticated, 403/404 unauthorized, 409 conflict, 429 throttled, 503 external unavailable. Avoid exposing raw upstream errors or credentials. Paginate histories, cap batch size. Mutations validate owner, input and state.
+| Method | Path | Contract |
+|---|---|---|
+| GET/POST | /teams | list/create owned teams |
+| GET/PATCH | /teams/:id | detail/update |
+| GET/POST | /teams/:id/roster | list/add player with eligible roles; enforce cap |
+| PATCH/DELETE | /teams/:id/roster/:playerId | edit eligibility/archive membership |
+| GET/PATCH | /players/:id | owned profile |
+| GET | /players/:id/profiles | current per-role aggregates with evidence |
+| GET | /players/:id/matches | paginated filtered history |
+| POST | /sync/jobs | player id, bounded count; idempotent active job |
+| GET | /sync/jobs/:id | status/progress/partial error |
+| POST | /sync/jobs/:id/run | claim and run bounded batch, if client-driven |
+| POST | /sync/jobs/:id/retry | retry due failures, no duplicate ingestion |
+| GET | /champions | patch/version/catalog, filter |
+| GET | /teams/:id/synergy | role-aware pair matrix/evidence |
+| POST | /preparations | own/opponent/series context |
+| GET/PATCH | /preparations/:id | snapshot, coach edits/revision |
+| POST | /preparations/:id/lineups | constraints, three objective results |
+| POST | /lineups/:id/confirm | validate complete roster and revision |
+| POST | /opponents/:id/scout | evidence report, filters |
+| POST | /preparations/:id/generate | selected lineup, scouting and four layers |
+| POST | /series | bestOf, teams, ruleset |
+| PUT | /series/:id/games/:index/picks | confirmed actual picks, expected revision, validate prior sequence |
+| POST | /drafts | series/game, lineup, side, mode |
+| GET | /drafts/:id | authoritative state/revision |
+| POST | /drafts/:id/actions | action, championId, expectedRevision |
+| POST | /drafts/:id/undo or /reset or /clone | validated state mutation |
+| PATCH | /drafts/:id/assignments | final role assignment, expected revision |
+| GET | /drafts/:id/recommendations | legal candidates, reasons and evidence |
+| POST | /drafts/:id/confirm | completed draft, complete assignments; refresh tactical composition |
+
+## Riot integration contract
+Verify current endpoints, key rules and region mappings in official docs before implementation: https://developer.riotgames.com/apis and https://developer.riotgames.com/docs/lol . Candidate Vietnam hosts from original plan: `sea.api.riotgames.com` regional and `vn2.api.riotgames.com` platform; verify ACCOUNT and MATCH routing separately, never guess/fallback by blindly trying regions. Account-V1 by Riot ID -> PUUID; Match-V5 IDs/details/timeline; League-V4 rank via current PUUID-compatible endpoint; Data Dragon versions/catalog. Parse and validate response. Retry 429 respecting Retry-After, bounded 5xx/network retry with jitter, do not retry auth/invalid inputs endlessly. Global job concurrency/rate limiter accounts for host/app/method quotas; p-limit alone is not rate limiting. Use lease/transaction to prevent duplicate workers. No API key in frontend or logs. Seed and fixture paths never make live requests.

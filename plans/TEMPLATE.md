@@ -1,0 +1,13 @@
+# ExecPlan — <task ID / name>
+- Goal and user-visible outcome:
+- Prerequisites and repository findings:
+- In scope / excluded:
+- Relevant specs and skills:
+- Data/API contracts and invariants:
+- Ordered implementation steps:
+  - [ ] Step + expected behavior
+- Acceptance cases (including negative and missing-data cases):
+- Verification commands and actual outcomes:
+- Rollback / recovery / migration safety:
+- Decisions and deviations:
+- Blockers and next action:
