@@ -64,3 +64,39 @@ Prefix `/api/v1`; private by default. JSON error `{error:{code,message,details?}
 
 ## Riot integration contract
 Verify current endpoints, key rules and region mappings in official docs before implementation: https://developer.riotgames.com/apis and https://developer.riotgames.com/docs/lol . Candidate Vietnam hosts from original plan: `sea.api.riotgames.com` regional and `vn2.api.riotgames.com` platform; verify ACCOUNT and MATCH routing separately, never guess/fallback by blindly trying regions. Account-V1 by Riot ID -> PUUID; Match-V5 IDs/details/timeline; League-V4 rank via current PUUID-compatible endpoint; Data Dragon versions/catalog. Parse and validate response. Retry 429 respecting Retry-After, bounded 5xx/network retry with jitter, do not retry auth/invalid inputs endlessly. Global job concurrency/rate limiter accounts for host/app/method quotas; p-limit alone is not rate limiting. Use lease/transaction to prevent duplicate workers. No API key in frontend or logs. Seed and fixture paths never make live requests.
+
+## Hợp đồng đã triển khai ở M01
+
+Trang `/coach` hiển thị form đăng nhập hoặc email HLV, tên đội nhà và nhãn DEMO theo phiên hiện tại. Mỗi request riêng tư lấy HLV từ cookie `coach_session`. Server đặt cookie HttpOnly, SameSite=Lax, Path=/, Secure trong bản production. Phiên hết hạn sau 12 giờ. Đăng xuất thu hồi ngay phiên hiện hành trong DB.
+
+| Phương thức và đường dẫn | Đầu vào | Phản hồi 200 |
+|---|---|---|
+| POST `/api/v1/auth/login` | `{email,password}`, email được trim và chuyển chữ thường, mật khẩu giữ nguyên | `{authenticated:true}` và Set-Cookie |
+| GET `/api/v1/auth/session` | Cookie phiên | `{coach:{id,email,isDemo}}` |
+| POST `/api/v1/auth/logout` | Cookie phiên và `{}` | `{authenticated:false}` và cookie hết hạn |
+| GET `/api/v1/teams/:id` | Cookie phiên và UUID của đội | `{team:{id,name,kind,region}}` |
+| PATCH `/api/v1/teams/:id` | Cookie phiên, UUID và `{name}`, tên dài 1–80 ký tự sau trim | Cùng cấu trúc với GET, mang tên mới đã lưu |
+
+POST và PATCH yêu cầu JSON tối đa 4.096 byte, trường đúng schema và header `Origin` cùng giao thức, host, cổng với ứng dụng. Trình duyệt tự gửi Origin. Client HTTP khác cần đặt header này. Kết quả thành công và lỗi đều có `Cache-Control: no-store`. Mọi lỗi có dạng `{error:{code,message},requestId}` với UUID cho từng phản hồi.
+
+| HTTP | Mã | Ý nghĩa |
+|---|---|---|
+| 400 / 413 / 415 / 422 | INVALID_JSON / BODY_TOO_LARGE / EXPECTED_JSON / INVALID_INPUT | JSON hỏng hoặc thiếu, vượt giới hạn, sai content type hoặc vi phạm schema |
+| 401 | UNAUTHENTICATED / INVALID_CREDENTIALS | Phiên thiếu, hết hạn, đã thu hồi hoặc thông tin đăng nhập sai |
+| 403 | INVALID_ORIGIN | Origin thiếu hoặc khác nguồn |
+| 404 | TEAM_NOT_FOUND | ID hợp lệ nhưng HLV không có đội tương ứng |
+| 429 | LOGIN_LIMIT | Đạt giới hạn lượt đăng nhập hoặc đang xử lý tối đa số phép xác minh đồng thời |
+| 500 / 503 | INTERNAL_ERROR / DATABASE_UNAVAILABLE | Lỗi nội bộ đã lược bỏ chi tiết hoặc probe DB thất bại |
+
+### Lược đồ và ranh giới dữ liệu
+
+| Bảng | Ràng buộc và cách truy cập |
+|---|---|
+| `users`, `sessions`, `login_buckets` | Email chuẩn hóa duy nhất, cờ `is_demo`, hash mật khẩu có salt. Phiên liên kết tới HLV bằng FK và chỉ lưu SHA-256 của token. Bộ đếm đăng nhập có tối đa 4.096 dòng. |
+| `teams`, `players` | FK đến chủ sở hữu, một HOME mỗi HLV, duy nhất `(owner_id, puuid)` khi đã biết PUUID. Cùng tài khoản Riot có thể xuất hiện ở hai workspace độc lập. |
+| `team_rosters` | Hai FK ghép kiểm tra cùng owner và đúng loại đội. Vai trò chính nằm trong danh sách 1–5 vai trò phân biệt. `active_to IS NULL` là đang hoạt động. Duy nhất cầu thủ đang hoạt động trong từng đội. HOME có sáu vị trí nội bộ 1–6, OPPONENT có `home_slot = NULL`. Index duy nhất có điều kiện bảo vệ từng vị trí kể cả khi ghi đồng thời. |
+| `champions` | Danh mục chung theo ID số của Riot, slug, tên, phiên bản catalog. |
+| `matches`, `match_participants`, `match_timelines` | Trận duy nhất theo owner và ID ngoài. Có nguồn RIOT/DEMO, patch, thời điểm UTC, thời lượng giây. Slot 1–10 duy nhất trong trận. FK ghép ngăn gắn cầu thủ khác owner. Cầu thủ chưa liên kết, PUUID, vai trò hoặc kết quả chưa biết có thể là null. Timeline thuộc đúng một trận, quyền đọc kế thừa từ trận. |
+| `sync_jobs` | FK ghép theo player và owner, trạng thái, cursor, số lần thử, thời điểm thử lại, hạn lease, mã lỗi và mốc UTC. Index phục vụ tra theo HLV/cầu thủ và trạng thái/thời điểm thử lại. |
+
+Các API M01 chỉ ghi dữ liệu có kiểu. Payload Riot, thống kê trận, JSONB timeline/checkpoint và schema Zod của chúng sẽ được định nghĩa cùng adapter ở M03. Tên bảng, kiểu cột và index đầy đủ nằm trong [schema Prisma](../prisma/schema.prisma) và [migration M01](../prisma/migrations/20261207000000_auth_data/migration.sql).

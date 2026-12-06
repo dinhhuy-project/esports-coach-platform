@@ -6,3 +6,200 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum TeamKind {
+  HOME
+  OPPONENT
+}
+
+enum Role {
+  TOP
+  JUNGLE
+  MID
+  ADC
+  SUPPORT
+}
+
+enum Side {
+  BLUE
+  RED
+}
+
+enum MatchSource {
+  RIOT
+  DEMO
+}
+
+enum TimelineStatus {
+  AVAILABLE
+  UNAVAILABLE
+  FAILED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  PAUSED
+  PARTIAL
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @map("password_hash")
+  isDemo       Boolean   @default(false) @map("is_demo")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  sessions     Session[]
+  teams        Team[]
+  players      Player[]
+  matches      Match[]
+
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+}
+
+// A fixed number of buckets also covers attempts against unknown email addresses.
+model LoginBucket {
+  id        Int      @id @db.SmallInt
+  startedAt DateTime @map("started_at") @db.Timestamptz(3)
+  attempts  Int
+
+  @@map("login_buckets")
+}
+
+model Team {
+  id      String       @id @default(uuid()) @db.Uuid
+  ownerId String       @map("owner_id") @db.Uuid
+  name    String       @db.VarChar(80)
+  kind    TeamKind
+  region  String
+  owner   User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rosters TeamRoster[]
+
+  @@unique([id, ownerId, kind])
+  @@index([ownerId, kind])
+  @@map("teams")
+}
+
+model Player {
+  id           String             @id @default(uuid()) @db.Uuid
+  ownerId      String             @map("owner_id") @db.Uuid
+  displayName  String             @map("display_name")
+  gameName     String             @map("game_name")
+  tagLine      String             @map("tag_line")
+  platform     String
+  puuid        String?
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rosters      TeamRoster[]
+  participants MatchParticipant[]
+  jobs         SyncJob[]
+
+  @@unique([id, ownerId])
+  @@unique([ownerId, puuid])
+  @@map("players")
+}
+
+model TeamRoster {
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerId       String    @map("owner_id") @db.Uuid
+  teamId        String    @map("team_id") @db.Uuid
+  teamKind      TeamKind  @map("team_kind")
+  playerId      String    @map("player_id") @db.Uuid
+  homeSlot      Int?      @map("home_slot") @db.SmallInt
+  primaryRole   Role      @map("primary_role")
+  eligibleRoles Role[]    @map("eligible_roles")
+  activeFrom    DateTime  @default(now()) @map("active_from") @db.Timestamptz(3)
+  activeTo      DateTime? @map("active_to") @db.Timestamptz(3)
+  team          Team      @relation(fields: [teamId, ownerId, teamKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  player        Player    @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([teamId, activeTo])
+  @@map("team_rosters")
+}
+
+model Champion {
+  id             Int                @id
+  slug           String
+  name           String
+  catalogVersion String             @map("catalog_version")
+  participants   MatchParticipant[]
+
+  @@map("champions")
+}
+
+model Match {
+  id              String             @id @default(uuid()) @db.Uuid
+  ownerId         String             @map("owner_id") @db.Uuid
+  externalMatchId String             @map("external_match_id")
+  source          MatchSource
+  queueId         Int?               @map("queue_id")
+  patch           String
+  durationSeconds Int                @map("duration_seconds")
+  playedAt        DateTime           @map("played_at") @db.Timestamptz(3)
+  winningSide     Side?              @map("winning_side")
+  owner           User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  participants    MatchParticipant[]
+  timeline        MatchTimeline?
+
+  @@unique([id, ownerId])
+  @@unique([ownerId, externalMatchId])
+  @@index([ownerId, playedAt])
+  @@map("matches")
+}
+
+model MatchParticipant {
+  matchId         String   @map("match_id") @db.Uuid
+  ownerId         String   @map("owner_id") @db.Uuid
+  participantSlot Int      @map("participant_slot") @db.SmallInt
+  playerId        String?  @map("player_id") @db.Uuid
+  externalPuuid   String?  @map("external_puuid")
+  side            Side
+  role            Role?
+  championId      Int      @map("champion_id")
+  match           Match    @relation(fields: [matchId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  player          Player?  @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  champion        Champion @relation(fields: [championId], references: [id], onDelete: Restrict)
+
+  @@id([matchId, participantSlot])
+  @@index([playerId, role])
+  @@map("match_participants")
+}
+
+model MatchTimeline {
+  matchId   String         @id @map("match_id") @db.Uuid
+  status    TimelineStatus
+  fetchedAt DateTime       @map("fetched_at") @db.Timestamptz(3)
+  match     Match          @relation(fields: [matchId], references: [id], onDelete: Restrict)
+
+  @@map("match_timelines")
+}
+
+model SyncJob {
+  id         String    @id @default(uuid()) @db.Uuid
+  ownerId    String    @map("owner_id") @db.Uuid
+  playerId   String    @map("player_id") @db.Uuid
+  status     JobStatus @default(PENDING)
+  cursor     String?
+  attempts   Int       @default(0)
+  retryAt    DateTime? @map("retry_at") @db.Timestamptz(3)
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
+  errorCode  String?   @map("error_code")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  player     Player    @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ownerId, playerId])
+  @@index([status, retryAt])
+  @@map("sync_jobs")
+}

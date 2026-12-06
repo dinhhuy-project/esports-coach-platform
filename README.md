@@ -1,6 +1,6 @@
 # Esports Coach Platform
 
-Nền tảng hỗ trợ huấn luyện viên chuẩn bị trước trận cho Liên Minh Huyền Thoại PC. Ở M00, trang chủ hiển thị bằng tiếng Việt và `GET /api/v1/health` kiểm tra kết nối PostgreSQL qua Prisma.
+Nền tảng hỗ trợ huấn luyện viên chuẩn bị trước trận cho Liên Minh Huyền Thoại PC. Trang chủ dẫn tới không gian HLV và endpoint kiểm tra kết nối PostgreSQL.
 
 ## Chạy trên máy phát triển
 
@@ -43,6 +43,14 @@ npm run test:e2e
 Vitest kiểm tra HTTP 200/503 và cách tạo URL kiểm thử. Lệnh integration áp dụng migration vào DB test trước khi xác minh tên DB, tài khoản, phiên bản PostgreSQL và lịch sử migration. Playwright khởi động bản build trên `127.0.0.1:4173`, mở trang chủ bằng Chromium và theo liên kết kiểm tra kết nối. Hai bộ test dùng tài khoản và địa chỉ DB test cố định. Hãy để cổng 4173 trống khi chạy E2E.
 
 Workflow [Foundation checks](.github/workflows/ci.yml) chạy các bước này trên Ubuntu với PostgreSQL cục bộ và quyền đọc repository.
+
+## Đăng nhập DEMO
+
+Sau khi áp dụng migration, đặt `DEMO_EMAIL` và `DEMO_PASSWORD` trong môi trường cục bộ hoặc trong file `.env` đã được Git bỏ qua. Dùng email hợp lệ và mật khẩu riêng từ trình quản lý mật khẩu, dài 16–128 ký tự. Chạy `npm run db:seed` cho DB phát triển đã chọn, mở `/coach` và đăng nhập. Lệnh tạo tài khoản cùng một đội nhà có nhãn DEMO. Chạy lại với cùng thông tin sẽ giữ nguyên tên đội đã chỉnh sửa. Để kiểm tra seed trên DB test, dùng `npm run db:seed:test` sau `npm run test:integration`.
+
+Integration test kiểm tra FK cùng chủ, tính duy nhất, lịch sử roster, ghi đồng thời và seed lặp. E2E tự cấp hai HLV riêng trên DB test để kiểm tra phiên, giới hạn đăng nhập và quyền truy cập qua HTTP. Bản production đặt cookie Secure. Quy trình local dùng loopback trên Chromium. Chi tiết các endpoint, mã lỗi và bảng dữ liệu nằm trong [hợp đồng M01](docs/ARCHITECTURE.md#hợp-đồng-đã-triển-khai-ở-m01).
+
+Migration M01 thêm bảng, enum, index và ràng buộc trong một transaction. Khi nâng cấp DB đã có dữ liệu, giữ bản sao lưu và đối chiếu `npm run db:status` trước và sau `npm run db:migrate`. Nếu cần quay lại ứng dụng M00, có thể giữ schema mở rộng. Với dữ liệu M01 đã phát sinh, ưu tiên migration sửa tiếp. Khi cần phục hồi từ backup, khôi phục sang DB riêng và kiểm tra trước khi chuyển kết nối.
 
 ## Phiên bản
 
