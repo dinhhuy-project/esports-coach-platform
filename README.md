@@ -66,6 +66,12 @@ Trong hồ sơ, chọn **Đồng bộ lịch sử Riot** để lấy hạng và 
 
 `npm test`, `npm run test:integration` và `npm run test:e2e` dùng fixture hoặc dữ liệu cục bộ. Lệnh riêng `npm run test:riot:live -- --reporter=verbose --disableConsoleIntercept` gọi Riot và Data Dragon thật cho ba Riot ID trên bảng xếp hạng VN, tối đa hai trận mỗi tài khoản mỗi lượt. Lệnh sử dụng PostgreSQL test trên cổng 55433 và dọn workspace vừa tạo. Chi tiết giao thức và giới hạn nằm trong [hợp đồng M03](docs/ARCHITECTURE.md#hợp-đồng-m03).
 
+## Phân tích cầu thủ
+
+Mở **Cầu thủ → hồ sơ cầu thủ → Phân tích theo vai trò**. Chọn nguồn Riot, số trận và patch tùy chọn rồi bấm **Tính và lưu hồ sơ**. Sau khi đồng bộ thêm lịch sử, bấm lại để cập nhật. Trang hiển thị năm vai trò độc lập, thời gian mẫu, độ phủ, độ tin cậy và bằng chứng từng trận.
+
+Để thử bằng dữ liệu tổng hợp trên DB test đã migrate, đặt thông tin đăng nhập DEMO như hướng dẫn phía trên rồi chạy `npx prisma db seed --config prisma.test.config.ts -- --analytics`. Trong ứng dụng trỏ đến DB đó, mở **Minh · DEMO Flex**, chọn nguồn **DEMO** và tính hồ sơ. Fixture có 7 trận TOP và 5 trận SUPPORT. Chạy lại lệnh giữ nguyên lịch sử đã tạo.
+
 ## Phiên bản
 
 | Thành phần | Phiên bản |
@@ -74,6 +80,7 @@ Trong hồ sơ, chọn **Đồng bộ lịch sử Riot** để lấy hạng và 
 | Next.js App Router / React | 16.5.0 / 19.3.1 |
 | TypeScript / ESLint | 5.9.3 (strict) / 9.39.5 |
 | Tailwind CSS / PostCSS | 4.3.5 / 8.5.34 |
+| Recharts | 3.11.3 |
 | PostgreSQL / Prisma ORM | 16.16 (Alpine) / 7.10.1 |
 | Vitest / Vite / Playwright | 5.1.2 / 7.3.8 / 1.65.2 |
 

@@ -16,6 +16,7 @@ export default async function PlayerPage({ params }: PageProps<"/coach/players/[
   return <>
     <header><p className="team-type">Hồ sơ cầu thủ</p><h1>{player.displayName}</h1>
       <p>{player.gameName}#{player.tagLine} · {player.platform}</p>
+      <Link href={"/coach/players/"+id+"/analytics"}>Phân tích theo vai trò →</Link>
     </header>
     <div className="columns"><div className="stack">
       <section className="panel"><h2>Đội và vai trò hiện tại</h2>

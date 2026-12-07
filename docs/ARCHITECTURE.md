@@ -136,3 +136,17 @@ Tất cả đường dẫn dùng tiền tố `/api/v1`, cookie phiên và quy t�
 **Dữ liệu.** Checkpoint JSONB version 1 lưu Riot ID đã chọn, PUUID đã tra, các bước đã hoàn tất, danh sách ID cố định và vị trí kế tiếp. Rank phân biệt chưa đồng bộ với đã tra nhưng chưa xếp hạng. Stats có K/D/A, vàng, lính, sát thương lên tướng, chỉ số tầm nhìn và cờ kết thúc sớm nếu Riot cung cấp. Timeline lưu thời gian mili giây, khung vàng/XP/lính theo participant ID và các sự kiện hạ gục, quái lớn, công trình cùng credit được cung cấp. Vai trò không rõ lưu null. Job bỏ qua trận ngoài queue 420, kết quả báo hủy/remake hoặc thời lượng dưới 300 giây. Snapshot có patch major.minor, thời điểm UTC, thời lượng giây và nguồn. Dữ liệu này là lịch sử cá nhân Solo/Duo.
 
 **Trạng thái.** 404 ở detail/timeline được đếm là thiếu, job hoàn tất với PARTIAL nếu còn thiếu. Các lỗi 401/403 và payload sai dừng job. 429 đặt thời gian thử lại theo header của Riot. Timeout/5xx có backoff tăng dần kèm jitter, tối đa bốn lần lỗi liên tiếp trước khi cần retry thủ công. Các worker chia sẻ ngân sách app/method theo host và thời gian tạm dừng của service trong PostgreSQL. Lease 120 giây được gia hạn khi ghi checkpoint. Mở lại hồ sơ có thể tiếp tục sau khi lease hết hạn. [Riot API reference](https://developer.riotgames.com/apis) · [Riot rate limiting](https://developer.riotgames.com/docs/portal#web-apis_rate-limiting)
+
+## Hợp đồng M04
+
+Hồ sơ cầu thủ có đường dẫn `/coach/players/:id/analytics`. Cả ba phương thức của `/api/v1/players/:id/profiles` yêu cầu phiên của HLV sở hữu cầu thủ. Các lệnh ghi áp dụng cùng kiểm tra Origin, JSON và kích thước đầu vào như M01.
+
+| Phương thức | Đầu vào | Kết quả |
+|---|---|---|
+| GET | Query `source` (mặc định RIOT), `role` tùy chọn, `page` từ 1 | `{profiles}`, rỗng nếu nguồn chưa được tính. Mỗi vai trò có phiên bản, mốc UTC, khoảng thời gian mẫu, bộ lọc, sample/valid/effectiveSample, coverage/confidence, performance, consistency, components, phases, radar, pool. Lịch sử của từng vai trò có tối đa 5 trận mỗi trang, kèm `page` và `pages`. |
+| POST | `{source?,limit?,patch?}`. Nguồn RIOT hoặc DEMO, giới hạn 30–50, patch dạng major.minor hoặc null | Tính và ghi cả năm vai trò trong cùng transaction. Trả `{computedAt,samples:[{role,sample}]}`. Đọc lại bằng GET. |
+| PATCH | `{source?,role,championId,category,reason}`. Category là Signature, Comfort, Experimental hoặc null | Trả `{decision}` với nhãn, lý do, ID HLV và giờ UTC. Chỉ nhận tướng thuộc bể tướng hiện hành của nguồn và vai trò. Giá trị null khôi phục nhãn tự động và ghi lý do. |
+
+Dấu vết từng trận gồm ID ngoài, patch, thời điểm, kết quả, thời lượng, tướng, vai trò của hồ sơ, trọng số gần đây, điểm thành phần/giai đoạn và giá trị thô, ngưỡng, trọng số của từng chỉ số. Với thành phần đủ độ phủ, engine chuẩn hóa lại trọng số các giá trị hiện có. Độ phủ chung đếm phần trọng số đầu vào có dữ liệu. Performance cần đủ trọng số thành phần tính được và thành phần cốt lõi của vai trò. Kết quả riêng tư được kiểm tra bằng Zod khi ghi và đọc JSONB.
+
+Bảng `player_role_profiles` dùng khóa chính `(player_id, role, source)` và FK ghép `(player_id, owner_id)`. Xóa một cầu thủ được phép xóa cache phân tích của chính cầu thủ đó. Các ràng buộc lịch sử trận và roster của M01–M03 vẫn áp dụng. Khi đồng bộ thêm trận hoặc thay patch, HLV bấm **Tính và lưu hồ sơ** để tạo kết quả mới. Tham số, công thức và ngưỡng được mô tả ở [A01–A03](ALGORITHMS.md) và [D30–D34](DECISIONS.md).

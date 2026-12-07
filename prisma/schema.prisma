@@ -93,22 +93,38 @@ model Team {
 }
 
 model Player {
-  id           String             @id @default(uuid()) @db.Uuid
-  ownerId      String             @map("owner_id") @db.Uuid
-  displayName  String             @map("display_name")
-  gameName     String             @map("game_name")
-  tagLine      String             @map("tag_line")
+  id           String              @id @default(uuid()) @db.Uuid
+  ownerId      String              @map("owner_id") @db.Uuid
+  displayName  String              @map("display_name")
+  gameName     String              @map("game_name")
+  tagLine      String              @map("tag_line")
   platform     String
   puuid        String?
-  soloRank     Json?              @map("solo_rank")
-  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  soloRank     Json?               @map("solo_rank")
+  owner        User                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   rosters      TeamRoster[]
   participants MatchParticipant[]
   jobs         SyncJob[]
+  profiles     PlayerRoleProfile[]
 
   @@unique([id, ownerId])
   @@unique([ownerId, puuid])
   @@map("players")
+}
+
+model PlayerRoleProfile {
+  playerId         String      @map("player_id") @db.Uuid
+  ownerId          String      @map("owner_id") @db.Uuid
+  role             Role
+  source           MatchSource
+  algorithmVersion String      @map("algorithm_version")
+  computedAt       DateTime    @map("computed_at") @db.Timestamptz(3)
+  profile          Json
+  overrides        Json        @default("{}")
+  player           Player      @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([playerId, role, source])
+  @@map("player_role_profiles")
 }
 
 model TeamRoster {

@@ -8,7 +8,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M01 | VERIFIED | PostgreSQL 16, migration mới và nâng từ M00, seed DEMO lặp, kiểm tra quyền với hai HLV. 12 unit, 8 integration, 5 E2E đạt trên máy phát triển. |
 | M02 | VERIFIED | PostgreSQL 16 và HTTP xác nhận tranh chấp slot cuối, lưu lịch sử, sửa vai trò Flex, chặn roster thiếu người và kiểm tra owner. 15 unit, 11 integration, 9 E2E đạt. |
 | M03 | VERIFIED | 25/25 unit, 18/18 integration, 10/10 E2E Chromium. Smoke Riot VN thật trên 3 tài khoản, 2 lượt mỗi tài khoản, 6 trận duy nhất, 60 participant và đủ 6 timeline. Catalog vi_VN có 173 tướng. |
-| M04 | NOT_STARTED | — |
+| M04 | VERIFIED | 34/34 unit, 21/21 integration, 11/11 E2E Chromium. Hồ sơ Flex tách vai trò và nguồn, lưu bằng chứng, giữ nhãn HLV sau khi tính lại. Migration mới và nâng từ M03 đã chạy trên PostgreSQL test. |
 | M05 | NOT_STARTED | — |
 | M06 | NOT_STARTED | — |
 | M07 | NOT_STARTED | — |
@@ -18,7 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M04 — Player analytics](plans/M04.md) đã đủ phụ thuộc M03 và còn ở trạng thái `NOT_STARTED`. Phiên này kết thúc tại M03.
+[M05 — Synergy and lineup generator](plans/M05.md) đã đủ phụ thuộc M04, trạng thái `NOT_STARTED`. Phiên này kết thúc tại M04.
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -146,3 +146,27 @@ Xuất phát từ commit M02 `ff8f46f`, nhánh `main` sạch. Đã đối chiế
 PostgreSQL ghi nhận 6 trận duy nhất của workspace, 60 participant, 6 timeline AVAILABLE. Cả 6 trận thuộc queue 420, patch 16.23. Catalog Data Dragon 16.23.1 có 173 tướng. Đã dọn dữ liệu thuộc workspace smoke sau kiểm tra. Danh mục dùng chung còn trên DB test.
 
 **Phạm vi bàn giao.** Migration M03 chỉ thêm cột và bảng. Có thể quay lại ứng dụng M02 trên schema đã mở rộng và giữ các bản ghi đã nhập. Trong phiên này chỉ DB kiểm thử được áp dụng migration. DB phát triển chưa áp dụng M03. Smoke thật giới hạn ở VN2 và hai trận mỗi tài khoản. CI trên runner GitHub chưa chạy. Các tiêu chí local của [kế hoạch M03](plans/M03.md) đã đạt.
+
+### M04 · 07-12-2026
+
+Bắt đầu từ `dde5bfa` trên nhánh `main`, cây Git sạch. Đã đối chiếu hợp đồng Riot M03, A01–A03, kế hoạch M04, lịch sử nghiệm thu và các skill. Checklist trong `plans/M03.md` còn để trống, nhưng mã nguồn, migration và nhật ký M03 có kết quả fixture lẫn smoke VN. Chạy lại `npm run test:integration` trước thay đổi đạt 18/18. Dùng Node 22.23.5, npm 10.9.9 và PostgreSQL 16.16. Hai dịch vụ Compose dev/test healthy.
+
+| Hạng mục | Bàn giao |
+|---|---|
+| M04.1 · Chỉ số | `src/config/player-analytics.ts` khai báo ngưỡng, trọng số, thành phần cốt lõi, tham số mẫu và tiêu chí tướng. Engine `src/engines/player/{math,timeline,profile,types}.ts` đọc thống kê M03 và tính bằng thời điểm UTC được truyền vào. |
+| M04.2 · Bằng chứng | Hiệu suất theo vai trò, độ ổn định, ba giai đoạn, năm trục phong cách, mẫu thô/hiệu dụng, độ phủ, độ tin cậy. Dấu vết từng trận có số thô, ngưỡng, điểm và trọng số. Giá trị thiếu giữ null. |
+| M04.3 · Lưu trữ và API | Migration `20261207020000_player_analytics`, `src/modules/analytics`, route `/api/v1/players/:id/profiles`. Lưu cùng lúc năm hồ sơ, khóa theo cầu thủ, lọc owner/nguồn. Bể tướng có tỷ lệ chọn/thắng, WR hiệu chỉnh, phân loại và nhãn HLV có lý do. |
+| M04.4 · Dashboard và DEMO | Mở **Cầu thủ → Phân tích theo vai trò**. Dashboard có chọn vai trò, nguồn, patch, số trận, radar, giải thích và lịch sử phân trang. Thêm Recharts 3.11.3, react-is 19.3.1 theo React hiện có. Tùy chọn seed `--analytics` tạo DEMO Flex với 7 trận TOP, 5 trận SUPPORT. Hướng dẫn trong [README](README.md#phân-tích-cầu-thủ). |
+
+| Lệnh hoặc phép kiểm tra thực tế | Kết quả |
+|---|---|
+| `npm run db:generate`, `npx prisma validate --config prisma.test.config.ts`, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma.test.config.ts --exit-code` | Sinh client, schema hợp lệ, Prisma báo “No difference detected” trên DB test. |
+| `prisma migrate deploy`, `prisma migrate status`, hai lần `prisma db seed -- --analytics` | Trên DB trống tạm trong container test, áp dụng đủ bốn migration. Sau hai lần seed vẫn có 1 HLV, 1 cầu thủ, 12 trận và 120 participant. Trên DB tạm thứ hai, đã áp dụng ba migration cũ, thêm cầu thủ có rank JSONB và nâng lên M04. ID và rank cũ đọc lại đúng, bảng hồ sơ mới có 0 dòng. Đã dọn hai DB tạm. |
+| `npm test` | 34/34 đạt. Chín ca M04 kiểm tra biên chuẩn hóa, thiếu so với 0, KDA/KP, frame và sự kiện phút 15/25, mẫu nhỏ, trọng số 30 ngày, công thức độ ổn định, tướng, nguồn/patch, trận chưa kết thúc và kết quả giống hệt khi đảo thứ tự đầu vào với cùng asOf. |
+| `npm run test:integration` | 21/21 đạt trên DB test cổng 55433. Bao gồm đọc bản ghi do luồng M03 ghi từ adapter fixture, loại trận chưa kết thúc, lưu hồ sơ Flex, lọc nguồn, phân trang, từ chối owner khác qua service/FK và giữ nhãn HLV khi tính lại đồng thời. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | ESLint 0 cảnh báo, TypeScript strict và bản build production đều exit 0. |
+| `npm run test:e2e` | 11/11 đạt trên Chromium và production build. Đối chiếu điểm TOP hiển thị với API đã tính, mở bằng chứng ở trang 2, chuyển SUPPORT, sửa nhãn và reload, kiểm tra MID thiếu mẫu, 401/404/422. Đã xem ảnh desktop 1280 × 840 và mobile 390 × 844 trong `test-results`. Ca mobile kiểm tra giới hạn nhãn radar và chiều rộng trang. |
+
+Lượt tích hợp chạy đồng thời với production build có hai ca M01/M03 vượt timeout 5 giây. Chạy riêng đạt với cùng cấu hình. Ca nối M03 ban đầu dùng fixture có tổng số mạng của đội bằng 0 nên TOP thiếu thành phần bắt buộc. Đã sửa fixture của ca kiểm tra có điểm và giữ riêng unit test cho mẫu 0 mạng. Lượt E2E đầu chọn nhãn chênh vàng ở hai trận, đã giới hạn kiểm tra theo ID trận đang mở. Ảnh mobile phát hiện nhãn trục dài bị cắt, đã rút ngắn nhãn biểu đồ và giữ diễn giải đầy đủ ở danh sách. Lượt cuối đạt với kiểm tra biên nhãn. Trong công cụ kiểm tra DB tạm, lần đầu gọi trực tiếp Prisma thiếu `jiti` trong PATH. Đã chạy lại với PATH của npm và xác minh seed lặp thành công.
+
+Các quyết định D30–D34 và giới hạn hiệu chuẩn có trong [nhật ký kỹ thuật](docs/DECISIONS.md#m04--07-12-2026). Các tiêu chí M04 đã xác minh local. Chỉ chạy migration trên DB kiểm thử. M04 dùng fixture và dữ liệu đã lưu, không chạy lại smoke Riot trực tuyến hoặc CI trên runner GitHub. M05 chưa triển khai.
