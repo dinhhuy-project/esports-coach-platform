@@ -100,3 +100,20 @@ POST và PATCH yêu cầu JSON tối đa 4.096 byte, trường đúng schema và
 | `sync_jobs` | FK ghép theo player và owner, trạng thái, cursor, số lần thử, thời điểm thử lại, hạn lease, mã lỗi và mốc UTC. Index phục vụ tra theo HLV/cầu thủ và trạng thái/thời điểm thử lại. |
 
 Các API M01 chỉ ghi dữ liệu có kiểu. Payload Riot, thống kê trận, JSONB timeline/checkpoint và schema Zod của chúng sẽ được định nghĩa cùng adapter ở M03. Tên bảng, kiểu cột và index đầy đủ nằm trong [schema Prisma](../prisma/schema.prisma) và [migration M01](../prisma/migrations/20261207000000_auth_data/migration.sql).
+
+## Hợp đồng M02
+
+Tất cả endpoint dưới đây dùng tiền tố `/api/v1`, kiểm tra phiên HLV và lọc theo owner. POST, PATCH và DELETE dùng quy tắc Origin, JSON, giới hạn 4.096 byte và cấu trúc lỗi của M01. ID trên đường dẫn là UUID. HTTP 201 cho bản ghi mới, 200 cho đọc, cập nhật và xóa thành công.
+
+| Phương thức, đường dẫn | Đầu vào và phản hồi |
+|---|---|
+| GET / POST `/teams` | Trả `{teams}` hoặc tạo từ `{name,kind,region}` và trả `{team}`. Mỗi HLV có tối đa một HOME. |
+| GET / PATCH / DELETE `/teams/:id` | Trả `{team}`, cập nhật ít nhất một trong hai trường name/region, hoặc nhận `{}` để xóa đội chưa có liên kết. Loại đội cố định sau khi tạo. |
+| GET / POST `/players` | Trả `{players}` hoặc tạo hồ sơ từ `{displayName,gameName,tagLine,platform,puuid?}`, phản hồi `{player}`. PUUID chưa biết có giá trị null. |
+| GET / PATCH / DELETE `/players/:id` | GET trả `{player}` kèm đội và vai trò đang hoạt động. PATCH nhận một phần các trường hồ sơ và trả `{player}`. DELETE nhận `{}`. Xóa đội/cầu thủ trả `{deleted:true}` hoặc 409 `RESOURCE_IN_USE` nếu có FK bảo vệ lịch sử. |
+| GET `/teams/:id/roster` | Trả `{team,active,activeCount,meetsHomeSize,history,hasMoreHistory}`. Mỗi giai đoạn có `id,player,primaryRole,eligibleRoles,activeFrom,activeTo`. Mốc thời gian ISO UTC. `historyPage` bắt đầu từ 1, mặc định 1, tối đa 20 giai đoạn đã kết thúc mỗi trang. |
+| GET `/teams/:id/roster?purpose=lineup` | Cùng hợp đồng đọc. Server trả 409 `HOME_ROSTER_SIZE` nếu đội khác HOME hoặc số thành viên hoạt động khác sáu. Phép kiểm tra chỉ xác nhận điều kiện số lượng. Tính khả thi của năm vai trò thuộc M05. |
+| POST `/teams/:id/roster` | Nhận `primaryRole,eligibleRoles` cùng một trong hai trường `playerId` hoặc `player` (hồ sơ mới). Trả `{member}`. Tạo hồ sơ và ghi danh cùng commit. |
+| PATCH / DELETE `/teams/:id/roster/:playerId` | PATCH nhận `{membershipId,primaryRole,eligibleRoles}`. DELETE nhận `{membershipId}` để rút cầu thủ. Cả hai trả `{member}`, lần lượt là giai đoạn hiện hành hoặc giai đoạn vừa đóng. Lấy `membershipId` từ `active[].id`. |
+
+Các vai trò hợp lệ là TOP, JUNGLE, MID, ADC và SUPPORT. Danh sách do HLV khai báo phải có vai trò chính, có 1–5 phần tử phân biệt. Mỗi lần đổi tập vai trò tạo một giai đoạn mới. Gửi lại cùng tập vai trò trên giai đoạn hiện hành giữ nguyên ID. Khi rút rồi thêm lại, hồ sơ cầu thủ được dùng lại với một ID giai đoạn mới. Các lỗi nghiệp vụ 409 gồm `DUPLICATE`, `ALREADY_ACTIVE`, `HOME_ROSTER_FULL` và `STALE_MEMBERSHIP`. Trường sai hoặc vai trò lặp trả 422. Tài nguyên hoặc liên kết khác chủ trả 404.

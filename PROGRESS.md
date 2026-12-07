@@ -6,7 +6,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 |---|---|---|
 | M00 | VERIFIED | Dev và production build chạy được. 4 unit, 2 integration, 1 E2E đạt. Migration chạy trên PostgreSQL 16.16 mới. Kết quả chi tiết ở nhật ký bên dưới. |
 | M01 | VERIFIED | PostgreSQL 16, migration mới và nâng từ M00, seed DEMO lặp, kiểm tra quyền với hai HLV. 12 unit, 8 integration, 5 E2E đạt trên máy phát triển. |
-| M02 | NOT_STARTED | — |
+| M02 | VERIFIED | PostgreSQL 16 và HTTP xác nhận tranh chấp slot cuối, lưu lịch sử, sửa vai trò Flex, chặn roster thiếu người và kiểm tra owner. 15 unit, 11 integration, 9 E2E đạt. |
 | M03 | NOT_STARTED | — |
 | M04 | NOT_STARTED | — |
 | M05 | NOT_STARTED | — |
@@ -18,14 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-M02 — Team roster and player management đã đủ phụ thuộc M01 và đang ở trạng thái `NOT_STARTED`. M03–M11 còn chờ các milestone theo [roadmap](ROADMAP.md).
-
-Đề xuất thứ tự thực hiện khi mở [M02](plans/M02.md) trên nền dữ liệu hiện tại.
-
-1. Định nghĩa hợp đồng tạo, sửa và lưu trữ membership trong module teams/players. Dùng owner từ session, xác thực cả team ID lẫn player ID, kiểm tra vai trò chính và danh sách vai trò có thể chơi. Viết test cho hai chủ sở hữu trước khi nối UI.
-2. Cấp slot HOME trong transaction khóa dòng đội. Khi hai yêu cầu cùng tranh vị trí thứ sáu, một yêu cầu thành công và yêu cầu còn lại nhận 409. Khi rút cầu thủ, đặt `active_to` để giữ lịch sử và giải phóng slot.
-3. Nối màn hình My Team và hồ sơ cầu thủ với API. Giữ được roster đang nhập dở, phân biệt đội nhà và đối thủ, hiển thị vai trò Flex và trạng thái chưa đủ sáu người cho bước tạo lineup sau này.
-4. Chạy integration trên PostgreSQL test cho tranh chấp, trùng người, thay đổi role, bảo toàn lịch sử và truy cập khác chủ. Chạy E2E thêm/sửa/rút cầu thủ, tải lại trang rồi đối chiếu dữ liệu đã lưu.
+[M03 — Riot sync and champion catalog](plans/M03.md) đã đủ phụ thuộc M02, trạng thái `NOT_STARTED`. M04–M11 chờ các phụ thuộc theo [roadmap](ROADMAP.md).
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -95,3 +88,28 @@ Trạng thái bàn giao gồm dev server trên cổng 3000 và hai container DB 
 **Lỗi đã sửa trong nghiệm thu.** Ở lượt E2E đầu, 4 ca xác thực nhận 403 do Next chuẩn hóa host trong URL loopback, trong khi Chromium gửi Origin theo địa chỉ thật. Đã đối chiếu giao thức và header Host của request tại `src/lib/api.ts`. Build và chạy lại toàn bộ E2E thành công, bao gồm ca từ chối Origin khác.
 
 **Phạm vi xác minh.** DB và HTTP chạy thật trên loopback với tài khoản fixture. Phiên M01 chỉ chạy migration/seed trên DB kiểm thử. DB phát triển có hướng dẫn áp dụng và phục hồi trong README. GitHub-hosted CI chưa chạy. Không có blocker cho các gate M01.
+
+### M02 · 07-12-2026
+
+Xuất phát từ commit M01 `29c5a32` trên `main` với cây Git sạch. Đã đối chiếu đặc tả, kiến trúc, quyết định D18, kế hoạch M02, các skill, Prisma schema, DDL và mã xác thực. Node 22.23.5, npm 10.9.9, hai dịch vụ PostgreSQL 16.16 healthy. Chạy `npm run test:integration` trước khi sửa mã, 8/8 test nền đạt.
+
+| Hạng mục | Tập tin và kết quả |
+|---|---|
+| M02.1 · Đội và cầu thủ | `src/modules/teams/{contracts,ownership,persistence}.ts`, `src/modules/players/service.ts`, route collection và detail dưới `src/app/api/v1/{teams,players}`. CRUD giới hạn theo owner, xác thực đầu vào, kiểm tra Riot ID trùng trước khi có PUUID, bảo vệ hồ sơ có liên kết. |
+| M02.2 · Roster | `src/modules/teams/roster.ts`, hai route dưới `src/app/api/v1/teams/[id]/roster`. Khóa dòng đội trong transaction, cấp slot HOME, thêm hồ sơ và ghi danh nguyên tử. Lưu giai đoạn khi đổi vai trò hoặc rút người, nhận lại cầu thủ bằng cùng player ID. Truy vấn roster cho bước lineup kiểm tra số lượng ở server. |
+| M02.3 · Giao diện | `src/app/coach/page.tsx`, các trang teams/players và form trong `src/app/coach/(management)/`. Đăng nhập, mở **Đội của tôi** để quản lý thành viên. Danh bạ cho phép mở hoặc sửa hồ sơ riêng. Có lịch sử phân trang, nhãn DEMO, số chỗ còn thiếu và trạng thái tải/lỗi/rỗng. |
+| M02.4 · Nghiệm thu và hợp đồng | `tests/unit/roster.test.ts`, `tests/integration/roster.test.ts`, `tests/e2e/roster.spec.ts`, `plans/M02.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `README.md` và nhật ký này. D21–D24 ghi cách khóa đội, bảo toàn giai đoạn, xử lý danh tính và điều kiện số lượng. |
+
+| Lệnh hoặc phép kiểm tra | Kết quả |
+|---|---|
+| `npx prisma validate`, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma.test.config.ts --exit-code` | Schema hợp lệ. Prisma báo “No difference detected” trên DB test M01. M02 dùng hai migration và dependencies hiện có. |
+| `prisma migrate deploy`, `prisma migrate status` | Trên DB trống `m02_fresh_<uuid>` trong container test, áp dụng cả M00/M01 và status báo schema cập nhật. Sau kiểm tra đã dọn DB tạm. Trên DB test đang có dữ liệu, pretest báo “No pending migrations to apply”. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | ESLint đạt ngưỡng 0 cảnh báo, Next typegen/TypeScript strict và production build đạt. |
+| `npm test` | 15/15 unit đạt. Có ca tập vai trò hợp lệ, vai trò trùng/thiếu primary, giới hạn sáu HOME, hai cách thêm hồ sơ và từ chối slot do client gửi. |
+| `npm run test:integration` | 11/11 đạt trên PostgreSQL test. Dịch vụ chỉ nhận một lần thêm ở slot cuối và rollback hồ sơ của giao dịch thua. Đã kiểm tra hai mốc thời gian khi đổi vai trò, từ chối form cũ, rút/thêm lại, FK bảo vệ lịch sử, đối thủ bảy người, danh tính trùng và ID khác owner. |
+| `npm run test:e2e` | 9/9 đạt qua Chromium và HTTP trên production build trỏ vào DB test. Hai POST đồng thời từ roster năm người trả 201 và 409. Chế độ lineup trả 409 khi thiếu, 200 khi đủ sáu và trở lại 409 khi rút người. Kiểm tra CRUD, đăng nhập và đọc/ghi khác chủ. |
+| Ảnh Playwright | Đã xem `roster-desktop.png` và `roster-mobile.png` trong thư mục kết quả cục bộ `test-results`. Viewport 1280 × 840 và 390 × 844. Ở chiều rộng 390 px, trang roster có `scrollWidth <= innerWidth`. |
+
+Lượt E2E đầu đạt 7/8. Hai ô chọn trong form thêm thành viên có tên truy cập chồng lấn do label bao cả văn bản option. Đã liên kết label và select bằng ID riêng. Kiểm thử chờ danh sách hiển thị trước khi chụp ảnh. Lượt cuối gồm cả luồng tạo/xóa đội đối thủ và hồ sơ độc lập, 9/9 đạt.
+
+**Phạm vi và khôi phục.** Tất cả thao tác kiểm thử dữ liệu dùng DB riêng trên loopback. Có thể quay lại ứng dụng M01 trên cùng schema và giữ nguyên dữ liệu roster. Các gate M02 đã xác minh local. GitHub-hosted CI chưa chạy. M03 chưa bắt đầu.

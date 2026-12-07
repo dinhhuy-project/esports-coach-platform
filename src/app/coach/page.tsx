@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { cookieName, currentCoach } from "@/modules/auth/session";
 import { homeTeam } from "@/modules/teams/ownership";
 import { SessionForm } from "./session-form";
@@ -14,6 +15,10 @@ export default async function CoachPage() {
           <p>{coach.email}</p>
           {coach.isDemo && <p className="mt-2 text-amber-300">Tài khoản DEMO</p>}
           <p className="mt-4">{team ? team.name : "Chưa có đội nhà."}</p>
+          <nav aria-label="Quản lý" className="mt-5 flex flex-wrap gap-5 text-sky-300 underline">
+            <Link href={team ? "/coach/teams/" + team.id : "/coach/teams"}>Đội của tôi</Link>
+            <Link href="/coach/players">Cầu thủ</Link>
+          </nav>
         </section>
       )}
       <SessionForm key={coach?.id ?? "guest"} signedIn={Boolean(coach)} />

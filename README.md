@@ -52,6 +52,12 @@ Integration test kiểm tra FK cùng chủ, tính duy nhất, lịch sử roster
 
 Migration M01 thêm bảng, enum, index và ràng buộc trong một transaction. Khi nâng cấp DB đã có dữ liệu, giữ bản sao lưu và đối chiếu `npm run db:status` trước và sau `npm run db:migrate`. Nếu cần quay lại ứng dụng M00, có thể giữ schema mở rộng. Với dữ liệu M01 đã phát sinh, ưu tiên migration sửa tiếp. Khi cần phục hồi từ backup, khôi phục sang DB riêng và kiểm tra trước khi chuyển kết nối.
 
+## Quản lý đội và cầu thủ
+
+Sau khi đăng nhập tại `/coach`, mở **Đội của tôi** để thêm cầu thủ mới hoặc chọn hồ sơ đã có, khai báo vai trò chính và các vai trò phụ. **Danh sách đội** mở đội nhà và các đối thủ. **Cầu thủ** mở danh bạ để xem đội hiện hành, sửa Riot ID và PUUID nếu đã biết.
+
+Rút cầu thủ giải phóng chỗ và lưu thời điểm kết thúc. Có thể thêm lại từ hồ sơ cũ. Đổi vai trò cũng giữ giai đoạn trước trong lịch sử của đội. Khi đủ sáu thành viên, trang đội nhà hiển thị trạng thái đạt điều kiện số lượng. Xem các mã lỗi và cách kiểm tra qua HTTP trong [hợp đồng M02](docs/ARCHITECTURE.md#hợp-đồng-m02).
+
 ## Phiên bản
 
 | Thành phần | Phiên bản |
