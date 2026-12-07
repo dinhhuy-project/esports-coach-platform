@@ -42,3 +42,13 @@ Status: ACCEPTED means user explicitly selected; PROPOSED means implementation d
 | D22 | Dùng ID giai đoạn membership khi đổi vai trò hoặc rút cầu thủ. | Khóa đội, lấy thời gian DB sau khi có khóa, đóng giai đoạn cũ và mở giai đoạn mới trong cùng transaction khi vai trò thay đổi. Form cũ gặp giai đoạn mới nhận 409. Xóa đội/cầu thủ đã được tham chiếu bị FK từ chối. |
 | D23 | Nhận hồ sơ mới hoặc player ID của HLV khi thêm thành viên. Chuẩn hóa platform và kiểm tra bộ game name, tag line, platform trong phạm vi owner, không phân biệt chữ hoa thường. | Trước khi có PUUID, các đường ghi hồ sơ của ứng dụng khóa dòng HLV để tránh tạo trùng đồng thời. DB bảo vệ PUUID đã biết bằng unique index. Tạo hồ sơ lồng và thêm vào đội dùng chung transaction. |
 | D24 | Cung cấp chế độ đọc roster cho bước chọn lineup, yêu cầu đúng sáu thành viên HOME. | HLV vẫn lưu và mở lại đội đang nhập dở. Trạng thái UI diễn đạt số lượng còn thiếu. M05 sẽ kiểm tra khả năng phân vai và chọn năm người xuất phát. |
+
+## M03 · 07-12-2026
+
+| ID | Quyết định và hệ quả |
+|---|---|
+| D25 | Với VN2, dùng `asia` cho ACCOUNT-V1 by Riot ID, `vn2` cho LEAGUE-V4 entries by PUUID và `sea` cho MATCH-V5. Cả ba đã nhận phản hồi thật. Data Dragon dùng CDN riêng, phiên bản trả về từ versions.json và locale vi_VN. [API Riot](https://developer.riotgames.com/apis) · [Routing và Data Dragon](https://developer.riotgames.com/docs/lol) |
+| D26 | Chọn job do client tiếp tục theo lô hai trận. Lưu checkpoint và lease token trong PostgreSQL để tiến trình mới tiếp quản được. Giữ snapshot ID trong cả job và phục hồi từ trận đã commit gần nhất. Ngân sách host/app/method và thời điểm cấm gọi lại được chia sẻ giữa các job. |
+| D27 | Dùng owner + external match ID để khử trùng, giữ cả mười slot và liên kết theo PUUID trong workspace. Khóa player cho phép các FK của đồng đội cùng nhập một trận. PUUID đã gắn với hạng/lịch sử được bảo vệ khi sửa hồ sơ. |
+| D28 | Lưu thống kê và timeline đã kiểm tra bằng Zod, chỉ giữ các trường phục vụ phân tích sau này. Timeline không có trả về trạng thái UNAVAILABLE, rank chưa xếp hạng có entry=null. Trận dưới năm phút bị loại theo ngưỡng kỹ thuật để lọc trận quá ngắn. Hệ thống cũng loại kết quả báo abort/remake và giữ cờ early-surrender riêng. |
+| D29 | Fixture tự động dùng dữ liệu tổng hợp. Smoke thật là lệnh riêng dùng DB test, các Riot ID công khai đã biết và hai lượt đồng bộ nhỏ. Chỉ gửi khóa trong header tới các host Riot đã định tuyến. |

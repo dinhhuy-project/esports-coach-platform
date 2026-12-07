@@ -117,3 +117,22 @@ Tất cả endpoint dưới đây dùng tiền tố `/api/v1`, kiểm tra phiên
 | PATCH / DELETE `/teams/:id/roster/:playerId` | PATCH nhận `{membershipId,primaryRole,eligibleRoles}`. DELETE nhận `{membershipId}` để rút cầu thủ. Cả hai trả `{member}`, lần lượt là giai đoạn hiện hành hoặc giai đoạn vừa đóng. Lấy `membershipId` từ `active[].id`. |
 
 Các vai trò hợp lệ là TOP, JUNGLE, MID, ADC và SUPPORT. Danh sách do HLV khai báo phải có vai trò chính, có 1–5 phần tử phân biệt. Mỗi lần đổi tập vai trò tạo một giai đoạn mới. Gửi lại cùng tập vai trò trên giai đoạn hiện hành giữ nguyên ID. Khi rút rồi thêm lại, hồ sơ cầu thủ được dùng lại với một ID giai đoạn mới. Các lỗi nghiệp vụ 409 gồm `DUPLICATE`, `ALREADY_ACTIVE`, `HOME_ROSTER_FULL` và `STALE_MEMBERSHIP`. Trường sai hoặc vai trò lặp trả 422. Tài nguyên hoặc liên kết khác chủ trả 404.
+
+## Hợp đồng M03
+
+Tất cả đường dẫn dùng tiền tố `/api/v1`, cookie phiên và quy tắc kiểm tra Origin/JSON của M01 cho mutation. Dữ liệu trận, hạng và job thuộc HLV. Danh mục Data Dragon dùng chung.
+
+| Endpoint | Hợp đồng |
+|---|---|
+| POST `/sync/jobs` | Nhận `{playerId,count?}`, mặc định 50, giới hạn giao diện/API 30–50. HTTP 200 trả `{job}`. Nếu cầu thủ đã có job PENDING/RUNNING/PAUSED, trả lại job đang hoạt động. |
+| GET `/sync/jobs/:id` | Trả trạng thái, queueId, số yêu cầu, tổng ID thực nhận, số đã xử lý/lưu/bỏ qua, số thiếu chi tiết/timeline, phiên bản catalog, mã lỗi, số lần lỗi liên tiếp, mốc UTC retry/lease/cập nhật. `total=null` khi chưa lấy danh sách. |
+| POST `/sync/jobs/:id/run`, POST `/sync/jobs/:id/retry` | Body `{}`. Nhận quyền chạy một lô tối đa hai trận. Retry cho phép chạy lại job FAILED sau khi xử lý nguyên nhân. Tranh chấp lease hoặc gọi trước hạn trả 409. Kết quả xử lý nằm trong `job.status` của phản hồi 200. |
+| GET `/players/:id/matches?page=1` | Danh sách nguồn RIOT, queue 420 của cầu thủ theo giờ chơi giảm dần, 10 bản ghi mỗi trang và `hasMore`. Có ID trận, patch, thời lượng giây, side, vai trò quan sát được, tướng và trạng thái timeline. |
+| GET `/champions?q=Annie&version=16.23.1` | Tìm theo tên và phiên bản catalog tùy chọn. Trả `{champions:[{id,slug,name,catalogVersion}]}`. Mỗi ID số có bản ghi mới nhất đã nhập. |
+| POST `/champions/refresh` | Body `{}`. Tải danh mục Data Dragon tiếng Việt, trả `{catalogVersion,count}`. Lỗi nguồn trả 503. Phần này cũng chạy khi job khởi tạo. |
+
+**Luồng và ranh giới giao dịch.** Transport trên server đặt header khóa tại host Riot cố định, giới hạn 10 giây mỗi request và kiểm tra JSON bằng Zod. Worker tra Riot ID, ghi PUUID, chụp hạng Solo/Duo, đồng bộ catalog và lưu danh sách ID trận. HTTP chạy ngoài transaction. Với từng trận, worker kiểm tra lease/token, owner và danh tính cầu thủ, rồi lưu trận, cả 10 slot, timeline, cursor và tiến độ trong cùng transaction. Khi hai cầu thủ cùng owner có chung trận, DB khóa theo owner và match ID. Một lần chạy mới có thể bổ sung timeline từng thiếu. Hệ thống giữ timeline đã lấy được nếu lần đọc sau trả 404.
+
+**Dữ liệu.** Checkpoint JSONB version 1 lưu Riot ID đã chọn, PUUID đã tra, các bước đã hoàn tất, danh sách ID cố định và vị trí kế tiếp. Rank phân biệt chưa đồng bộ với đã tra nhưng chưa xếp hạng. Stats có K/D/A, vàng, lính, sát thương lên tướng, chỉ số tầm nhìn và cờ kết thúc sớm nếu Riot cung cấp. Timeline lưu thời gian mili giây, khung vàng/XP/lính theo participant ID và các sự kiện hạ gục, quái lớn, công trình cùng credit được cung cấp. Vai trò không rõ lưu null. Job bỏ qua trận ngoài queue 420, kết quả báo hủy/remake hoặc thời lượng dưới 300 giây. Snapshot có patch major.minor, thời điểm UTC, thời lượng giây và nguồn. Dữ liệu này là lịch sử cá nhân Solo/Duo.
+
+**Trạng thái.** 404 ở detail/timeline được đếm là thiếu, job hoàn tất với PARTIAL nếu còn thiếu. Các lỗi 401/403 và payload sai dừng job. 429 đặt thời gian thử lại theo header của Riot. Timeout/5xx có backoff tăng dần kèm jitter, tối đa bốn lần lỗi liên tiếp trước khi cần retry thủ công. Các worker chia sẻ ngân sách app/method theo host và thời gian tạm dừng của service trong PostgreSQL. Lease 120 giây được gia hạn khi ghi checkpoint. Mở lại hồ sơ có thể tiếp tục sau khi lease hết hạn. [Riot API reference](https://developer.riotgames.com/apis) · [Riot rate limiting](https://developer.riotgames.com/docs/portal#web-apis_rate-limiting)

@@ -1,10 +1,11 @@
 import "server-only";
 import type { z } from "zod";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import type { playerInput, playerPatch } from "@/modules/teams/contracts";
 import { writeResource } from "@/modules/teams/persistence";
+import { storedRank } from "@/integrations/riot/contracts";
 
 export const playerFields = { id: true, displayName: true, gameName: true, tagLine: true, platform: true, puuid: true } as const;
 export const playerMissing = () => new ApiError(404, "PLAYER_NOT_FOUND", "Không tìm thấy cầu thủ.");
@@ -17,13 +18,13 @@ export function listPlayers(ownerId: string) {
 
 export async function readPlayer(ownerId: string, id: string) {
   const player = await getDb().player.findFirst({
-    where: { ownerId, id }, select: { ...playerFields, rosters: {
+    where: { ownerId, id }, select: { ...playerFields, soloRank: true, rosters: {
       where: { ownerId, activeTo: null }, orderBy: { activeFrom: "asc" },
       select: { primaryRole: true, eligibleRoles: true, team: { select: { id: true, name: true, kind: true } } },
     } },
   });
   if (!player) throw playerMissing();
-  return player;
+  return { ...player, soloRank: player.soloRank ? storedRank.parse(player.soloRank) : null };
 }
 
 // The workspace lock also serializes Riot IDs that do not have a PUUID yet.
@@ -53,13 +54,19 @@ export function createPlayer(ownerId: string, data: PlayerInput) {
 export function updatePlayer(ownerId: string, id: string, data: z.infer<typeof playerPatch>) {
   return getDb().$transaction(async (tx) => {
     await lockIdentities(tx, ownerId);
-    const current = await tx.player.findFirst({ where: { id, ownerId }, select: playerFields });
+    await tx.$queryRaw`SELECT id FROM players WHERE id=${id}::uuid AND owner_id=${ownerId}::uuid FOR UPDATE`;
+    const current = await tx.player.findFirst({ where: { id, ownerId }, select: { ...playerFields, soloRank: true } });
     if (!current) throw playerMissing();
     const next = { ...current, ...data };
+    if (current.puuid && current.puuid !== next.puuid && (current.soloRank ||
+        await tx.matchParticipant.count({ where: { ownerId, playerId: id } }))) {
+      throw new ApiError(409, "ACCOUNT_IN_USE", "Hồ sơ đã đồng bộ. Hãy tạo hồ sơ riêng cho tài khoản Riot khác.");
+    }
     if (next.gameName !== current.gameName || next.tagLine !== current.tagLine || next.platform !== current.platform) {
       await ensureIdentityAvailable(tx, ownerId, next, id);
     }
-    const [player] = await writeResource(() => tx.player.updateManyAndReturn({ where: { id, ownerId }, data, select: playerFields }), duplicate);
+    const [player] = await writeResource(() => tx.player.updateManyAndReturn({ where: { id, ownerId },
+      data: { ...data, ...(next.platform !== current.platform && { soloRank: Prisma.DbNull }) }, select: playerFields }), duplicate);
     if (!player) throw playerMissing();
     return player;
   });

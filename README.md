@@ -58,6 +58,14 @@ Sau khi đăng nhập tại `/coach`, mở **Đội của tôi** để thêm c�
 
 Rút cầu thủ giải phóng chỗ và lưu thời điểm kết thúc. Có thể thêm lại từ hồ sơ cũ. Đổi vai trò cũng giữ giai đoạn trước trong lịch sử của đội. Khi đủ sáu thành viên, trang đội nhà hiển thị trạng thái đạt điều kiện số lượng. Xem các mã lỗi và cách kiểm tra qua HTTP trong [hợp đồng M02](docs/ARCHITECTURE.md#hợp-đồng-m02).
 
+## Đồng bộ Riot và danh mục tướng
+
+Áp dụng migration bằng `npm run db:migrate` trên DB phát triển đã chọn, đặt `RIOT_API_KEY` trong môi trường server hoặc file `.env` cục bộ, rồi khởi động lại ứng dụng. Mở **Đồng bộ** tại `/coach/sync` để cập nhật danh mục tiếng Việt từ Data Dragon hoặc chọn hồ sơ cầu thủ. Riot ID của hồ sơ gồm game name, tag line và máy chủ thực tế, ví dụ `VN2`. Hệ thống tra PUUID từ Riot ID.
+
+Trong hồ sơ, chọn **Đồng bộ lịch sử Riot** để lấy hạng và 30–50 trận Solo/Duo gần nhất (mặc định 50). Trang đang mở sẽ gửi lần lượt các lô tối đa hai trận. Sau khi đóng trang hoặc gặp giới hạn Riot, mở lại hồ sơ và chọn **Chạy lô tiếp theo** khi đến hạn. Nếu khóa hết hạn, cập nhật khóa trên server rồi chọn **Thử lại từ điểm đã lưu**. Hồ sơ hiển thị số trận thực lưu, số thiếu timeline, hạng và năm trận đã nhập gần nhất.
+
+`npm test`, `npm run test:integration` và `npm run test:e2e` dùng fixture hoặc dữ liệu cục bộ. Lệnh riêng `npm run test:riot:live -- --reporter=verbose --disableConsoleIntercept` gọi Riot và Data Dragon thật cho ba Riot ID trên bảng xếp hạng VN, tối đa hai trận mỗi tài khoản mỗi lượt. Lệnh sử dụng PostgreSQL test trên cổng 55433 và dọn workspace vừa tạo. Chi tiết giao thức và giới hạn nằm trong [hợp đồng M03](docs/ARCHITECTURE.md#hợp-đồng-m03).
+
 ## Phiên bản
 
 | Thành phần | Phiên bản |

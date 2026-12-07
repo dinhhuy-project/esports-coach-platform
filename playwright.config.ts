@@ -11,7 +11,7 @@ export default defineConfig({
   webServer: {
     command: "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4173",
     url: baseURL,
-    env: { DATABASE_URL: testDatabaseUrl() },
+    env: { DATABASE_URL: testDatabaseUrl(), RIOT_API_KEY: "" },
     reuseExistingServer: false,
   },
 });

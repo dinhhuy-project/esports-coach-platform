@@ -7,7 +7,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M00 | VERIFIED | Dev và production build chạy được. 4 unit, 2 integration, 1 E2E đạt. Migration chạy trên PostgreSQL 16.16 mới. Kết quả chi tiết ở nhật ký bên dưới. |
 | M01 | VERIFIED | PostgreSQL 16, migration mới và nâng từ M00, seed DEMO lặp, kiểm tra quyền với hai HLV. 12 unit, 8 integration, 5 E2E đạt trên máy phát triển. |
 | M02 | VERIFIED | PostgreSQL 16 và HTTP xác nhận tranh chấp slot cuối, lưu lịch sử, sửa vai trò Flex, chặn roster thiếu người và kiểm tra owner. 15 unit, 11 integration, 9 E2E đạt. |
-| M03 | NOT_STARTED | — |
+| M03 | VERIFIED | 25/25 unit, 18/18 integration, 10/10 E2E Chromium. Smoke Riot VN thật trên 3 tài khoản, 2 lượt mỗi tài khoản, 6 trận duy nhất, 60 participant và đủ 6 timeline. Catalog vi_VN có 173 tướng. |
 | M04 | NOT_STARTED | — |
 | M05 | NOT_STARTED | — |
 | M06 | NOT_STARTED | — |
@@ -18,7 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M03 — Riot sync and champion catalog](plans/M03.md) đã đủ phụ thuộc M02, trạng thái `NOT_STARTED`. M04–M11 chờ các phụ thuộc theo [roadmap](ROADMAP.md).
+[M04 — Player analytics](plans/M04.md) đã đủ phụ thuộc M03 và còn ở trạng thái `NOT_STARTED`. Phiên này kết thúc tại M03.
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -113,3 +113,36 @@ Xuất phát từ commit M01 `29c5a32` trên `main` với cây Git sạch. Đã 
 Lượt E2E đầu đạt 7/8. Hai ô chọn trong form thêm thành viên có tên truy cập chồng lấn do label bao cả văn bản option. Đã liên kết label và select bằng ID riêng. Kiểm thử chờ danh sách hiển thị trước khi chụp ảnh. Lượt cuối gồm cả luồng tạo/xóa đội đối thủ và hồ sơ độc lập, 9/9 đạt.
 
 **Phạm vi và khôi phục.** Tất cả thao tác kiểm thử dữ liệu dùng DB riêng trên loopback. Có thể quay lại ứng dụng M01 trên cùng schema và giữ nguyên dữ liệu roster. Các gate M02 đã xác minh local. GitHub-hosted CI chưa chạy. M03 chưa bắt đầu.
+
+### M03 · 07-12-2026
+
+Xuất phát từ commit M02 `ff8f46f`, nhánh `main` sạch. Đã đối chiếu kế hoạch, mã nguồn, các tài liệu V1.1 và skill của repo. Node 22.23.5 theo `.nvmrc`, PostgreSQL 16.16 trên loopback. Trước thay đổi, `npm run test:integration` đạt 11/11 ca M00–M02.
+
+| Hạng mục | Bàn giao |
+|---|---|
+| M03.1 · Giao tiếp Riot | `src/integrations/riot/{client,contracts,rate}.ts` kiểm tra payload, định tuyến ACCOUNT/LEAGUE/MATCH theo platform và chia sẻ giới hạn gọi trong PostgreSQL. Với VN2, các host account, league và match lần lượt là `asia`, `vn2`, `sea`. |
+| M03.2 · Tài khoản và danh mục | Hạng Solo/Duo có thời điểm lấy, Data Dragon vi_VN dùng ID tướng dạng số. API danh mục và trang `/coach/sync` cho phép tìm và cập nhật danh mục. |
+| M03.3 · Trận và timeline | `src/modules/sync/{matches,history}.ts` nhập lịch sử queue 420 theo owner. Lưu 10 participant, patch, thời lượng giây, nguồn và timeline. Liên kết hồ sơ theo PUUID. Phân biệt vị trí chưa biết, trận bỏ qua, chi tiết thiếu và timeline chưa lấy được. |
+| M03.4 · Job và giao diện | `src/modules/sync/{checkpoint,service}.ts`, các route `/sync/jobs` và hồ sơ cầu thủ. Mặc định 50 trận, tối đa hai trận mỗi lô. Có tiến độ, lease, thời hạn retry và tiếp tục từ lần ghi cuối. D25–D29 ghi các quyết định trong [nhật ký kỹ thuật](docs/DECISIONS.md). |
+
+| Kiểm tra đã chạy | Kết quả trên máy phát triển |
+|---|---|
+| `npm run db:generate`, `npx prisma validate --config prisma.test.config.ts`, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma.test.config.ts --exit-code` | Sinh Prisma Client, schema hợp lệ, diff báo “No difference detected” trên DB test. |
+| `prisma migrate deploy`, `prisma migrate status` trên hai DB tạm trong container test | DB trống áp dụng đủ ba migration. DB có schema M02, một cầu thủ và một job cũ nâng lên M03 giữ nguyên tên cầu thủ, hạng và checkpoint cũ là null, requested_count mặc định 50. Đã dọn hai DB tạm vừa tạo. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Cả ba lệnh exit 0. Build tạo các trang quản lý và API M03. |
+| `npm test` | 25/25 đạt. Bao phủ routing, 401/403/404/429/5xx, timeout, khóa chỉ gửi cho Riot, queue/remake, vai trò chưa biết và chỉ số thiếu. Một lượt chạy cùng nhiều bước build/kiểm tra có một ca scrypt M01 vượt timeout 5 giây. Chạy lại riêng đạt 25/25 với cùng cấu hình. |
+| `npm run test:integration` | 18/18 đạt. PostgreSQL xác nhận hai đồng đội cùng nhập một trận, phân quyền hai HLV, bổ sung timeline thiếu, dừng theo Retry-After, giới hạn retry, tiếp tục sau gián đoạn và từ chối ghi bằng lease cũ. |
+| `npm run test:e2e` | 10/10 đạt qua Chromium trên production build. HTTP/UI kiểm tra hồ sơ VN, thiếu khóa, retry từ checkpoint, tiến độ sau tải lại và giới hạn owner. Playwright dùng DB test và tắt khóa Riot. |
+| `git check-ignore .env`, đối chiếu giá trị bí mật bằng Node | Git bỏ qua `.env`. Đã so khóa Riot và thông tin kết nối DB với 127 file nguồn/tài liệu và 19 tài nguyên trình duyệt của build, 0 file chứa giá trị đã cấu hình. |
+
+**Smoke Riot thật.** Đã chạy riêng `npm run test:riot:live -- --reporter=verbose --disableConsoleIntercept` trên DB test cổng 55433. Các Riot ID lấy từ [bảng xếp hạng VN công khai](https://op.gg/lol/leaderboards/tier?page=1&region=vn&tier=all&type=ladder). Mỗi tài khoản được tra PUUID và hạng, sau đó đồng bộ hai lượt trên cùng workspace. Ở lượt kiểm tra cuối, cả sáu job trả COMPLETED, mỗi job xử lý 2/2 trận.
+
+| Riot ID | Hạng Solo/Duo khi tra | Hai match ID ghi nhận ở cả hai lượt |
+|---|---|---|
+| Woshiri#201 | Challenger | VN2_1661684037, VN2_1661671181 |
+| Lâm Triều Anh#1607 | Challenger | VN2_1664623746, VN2_1664584665 |
+| cẩm tú 2023#1104 | Challenger | VN2_1664702936, VN2_1664685474 |
+
+PostgreSQL ghi nhận 6 trận duy nhất của workspace, 60 participant, 6 timeline AVAILABLE. Cả 6 trận thuộc queue 420, patch 16.23. Catalog Data Dragon 16.23.1 có 173 tướng. Đã dọn dữ liệu thuộc workspace smoke sau kiểm tra. Danh mục dùng chung còn trên DB test.
+
+**Phạm vi bàn giao.** Migration M03 chỉ thêm cột và bảng. Có thể quay lại ứng dụng M02 trên schema đã mở rộng và giữ các bản ghi đã nhập. Trong phiên này chỉ DB kiểm thử được áp dụng migration. DB phát triển chưa áp dụng M03. Smoke thật giới hạn ở VN2 và hai trận mỗi tài khoản. CI trên runner GitHub chưa chạy. Các tiêu chí local của [kế hoạch M03](plans/M03.md) đã đạt.

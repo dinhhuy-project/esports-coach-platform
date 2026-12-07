@@ -100,6 +100,7 @@ model Player {
   tagLine      String             @map("tag_line")
   platform     String
   puuid        String?
+  soloRank     Json?              @map("solo_rank")
   owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   rosters      TeamRoster[]
   participants MatchParticipant[]
@@ -167,6 +168,7 @@ model MatchParticipant {
   side            Side
   role            Role?
   championId      Int      @map("champion_id")
+  stats           Json?
   match           Match    @relation(fields: [matchId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
   player          Player?  @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
   champion        Champion @relation(fields: [championId], references: [id], onDelete: Restrict)
@@ -179,6 +181,7 @@ model MatchParticipant {
 model MatchTimeline {
   matchId   String         @id @map("match_id") @db.Uuid
   status    TimelineStatus
+  payload   Json?
   fetchedAt DateTime       @map("fetched_at") @db.Timestamptz(3)
   match     Match          @relation(fields: [matchId], references: [id], onDelete: Restrict)
 
@@ -186,20 +189,30 @@ model MatchTimeline {
 }
 
 model SyncJob {
-  id         String    @id @default(uuid()) @db.Uuid
-  ownerId    String    @map("owner_id") @db.Uuid
-  playerId   String    @map("player_id") @db.Uuid
-  status     JobStatus @default(PENDING)
-  cursor     String?
-  attempts   Int       @default(0)
-  retryAt    DateTime? @map("retry_at") @db.Timestamptz(3)
-  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(3)
-  errorCode  String?   @map("error_code")
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  player     Player    @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  id             String    @id @default(uuid()) @db.Uuid
+  ownerId        String    @map("owner_id") @db.Uuid
+  playerId       String    @map("player_id") @db.Uuid
+  status         JobStatus @default(PENDING)
+  cursor         String?
+  requestedCount Int       @default(50) @map("requested_count")
+  checkpoint     Json?
+  leaseToken     String?   @map("lease_token") @db.Uuid
+  attempts       Int       @default(0)
+  retryAt        DateTime? @map("retry_at") @db.Timestamptz(3)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(3)
+  errorCode      String?   @map("error_code")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  player         Player    @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([ownerId, playerId])
   @@index([status, retryAt])
   @@map("sync_jobs")
+}
+
+model RiotRateState {
+  host    String @id
+  windows Json
+
+  @@map("riot_rate_state")
 }

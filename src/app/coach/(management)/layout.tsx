@@ -12,6 +12,7 @@ export default async function ManagementLayout({ children }: { children: ReactNo
         <nav aria-label="Quản lý">
           <Link href="/coach/teams">Danh sách đội</Link>
           <Link href="/coach/players">Cầu thủ</Link>
+          <Link href="/coach/sync">Đồng bộ</Link>
         </nav>
         <div className="identity">
           {coach.isDemo && <strong className="demo">DEMO</strong>}
