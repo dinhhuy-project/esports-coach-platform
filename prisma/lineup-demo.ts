@@ -1,20 +1,8 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { roles, type Role } from "../src/config/player-analytics";
-import { analyticsGame } from "./fixtures/player-analytics";
+import { analyticsGame, demoChampions } from "./fixtures/player-analytics";
 
 const players = ["An", "Bảo", "Chi", "Duy", "Hà", "Minh"];
-const champions = [
-  [86, "Garen"],
-  [19, "Warwick"],
-  [1, "Annie"],
-  [22, "Ashe"],
-  [89, "Leona"],
-  [24, "Jax"],
-  [254, "Vi"],
-  [103, "Ahri"],
-  [51, "Caitlyn"],
-  [40, "Janna"],
-] as const;
 export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: string) {
   return db.$transaction(
     async (tx) => {
@@ -65,7 +53,7 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
         });
         ids.push(p.id);
       }
-      for (const [id, name] of champions)
+      for (const [id, name] of demoChampions)
         await tx.champion.upsert({
           where: { id },
           create: { id, name, slug: name, catalogVersion: "DEMO" },
@@ -94,7 +82,7 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
             participantSlot: s.slot,
             role: s.role,
             side: s.side,
-            championId: champions[j][0],
+            championId: demoChampions[j][0],
             playerId: j < 5 ? ids[lineup[j]] : j === 7 ? ids[i < 6 ? 5 : 0] : null,
             stats: { ...s.stats!, deaths: 1 + ((i + j) % 4) },
           })),

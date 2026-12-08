@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { phases, roles } from "@/config/player-analytics";
 import { calculateProfiles } from "@/engines/player/profile";
-import { ratio, round, sum } from "@/engines/player/math";
+import { laneDifferentials } from "@/engines/player/timeline";
+import { ratio, recencyWeight, round, sampleConfidence, sum } from "@/engines/player/math";
 import { profileSchema, type Game, type Filters } from "@/engines/player/types";
 import { analyzeInput } from "@/modules/analytics/contracts";
 
@@ -50,7 +51,7 @@ const teamGame = z.object({
   win: z.boolean().nullable(),
 });
 export const reportSchema = z.object({
-  version: z.literal(scoutingVersion),
+  version: z.enum(["scouting-1.0.0", scoutingVersion]),
   profileVersion: z.string(),
   rules: z.object({
     cutoffMinutes: count,
@@ -72,7 +73,7 @@ export const reportSchema = z.object({
     z.object({
       id: z.uuid(),
       name: z.string(),
-      riotId: z.string(),
+      riotId: z.string().nullable(),
       declaredRole: z.enum(roles).nullable(),
       roles: z.array(roleReport),
     }),
@@ -91,11 +92,10 @@ function fraction(matches: boolean[]) {
   const count = matches.filter(Boolean).length;
   return { count, total: matches.length, rate: ratio(count, matches.length) };
 }
-export function sampleConfidence(n: number) {
-  return n >= 30 ? "HIGH" : n >= 15 ? "MEDIUM" : n >= 5 ? "LOW" : "INSUFFICIENT";
-}
-export function teamResults(games: TeamGame[]) {
+export function teamResults(games: TeamGame[], asOf: string) {
   const results = fraction(games.flatMap((g) => (g.win === null ? [] : [g.win])));
+  const cutoff = Date.parse(asOf);
+  const recency = games.reduce((total, g) => total + (g.win === null ? 0 : recencyWeight(g.at, cutoff)), 0);
   const resourceLeaders = new Map<string, number>();
   const measured = games.filter((g) => g.goldLeader !== null && g.damageLeader !== null);
   for (const g of measured) {
@@ -105,7 +105,7 @@ export function teamResults(games: TeamGame[]) {
   return {
     games,
     results,
-    confidence: sampleConfidence(results.total),
+    confidence: sampleConfidence(results.total, ratio(results.total, games.length) ?? 0, ratio(recency, results.total) ?? 0),
     resourceSamples: measured.length,
     resourceLeaders: [...resourceLeaders]
       .map(([playerId, games]) => ({ playerId, games }))
@@ -163,7 +163,7 @@ export function scoutPlayer(games: Game[], filters: Filters, asOf: string) {
           patch: g.patch,
           at: g.playedAt,
           earlyDeath: earlyDeath(g),
-          gd15: h.metrics.find((m) => m.metric === "gd15")?.raw ?? null,
+          gd15: laneDifferentials(g, self, p.role).gd15,
           goldShare: share("goldEarned"),
           damageShare: share("totalDamageDealtToChampions"),
           phases: h.phases,
@@ -173,8 +173,11 @@ export function scoutPlayer(games: Game[], filters: Filters, asOf: string) {
       const deficit = fraction(lane.map((n) => n < 0));
       const medianGd15 = median(lane);
       const paired = evidence.filter((e) => e.goldShare !== null && e.damageShare !== null);
-      const mean = (key: "goldShare" | "damageShare") =>
-        paired.length ? round(paired.reduce((n, e) => n + e[key]!, 0) / paired.length) : null;
+      const mean = (key: "goldShare" | "damageShare") => {
+        if (!paired.length) return null;
+        const first = paired[0][key]!;
+        return first + paired.reduce((n, e) => n + (e[key]! - first), 0) / paired.length;
+      };
       const goldShare = mean("goldShare"),
         damageShare = mean("damageShare");
       let hypothesis: "CARRY" | "WEAK_SIDE" | null = null;

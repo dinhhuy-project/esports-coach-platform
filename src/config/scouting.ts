@@ -1,6 +1,6 @@
 import { poolRules } from "./player-analytics";
 
-export const scoutingVersion = "scouting-1.0.0";
+export const scoutingVersion = "scouting-1.0.1";
 export const rules = {
   cutoffMinutes: 15,
   minimum: 5,

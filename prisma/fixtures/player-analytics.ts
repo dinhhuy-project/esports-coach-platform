@@ -1,6 +1,19 @@
 import { roles, type Role } from "../../src/config/player-analytics";
 import type { Frame, Game, Stats } from "../../src/engines/player/types";
 
+export const demoChampions = [
+  [86, "Garen"],
+  [19, "Warwick"],
+  [1, "Annie"],
+  [22, "Ashe"],
+  [89, "Leona"],
+  [24, "Jax"],
+  [254, "Vi"],
+  [103, "Ahri"],
+  [51, "Caitlyn"],
+  [40, "Janna"],
+] as const;
+
 export const cutoff = "2026-12-07T00:00:00.000Z";
 export function analyticsGame(index = 0, role: Role = "TOP", anchor = cutoff): Game {
   const slot = roles.indexOf(role) + 1;

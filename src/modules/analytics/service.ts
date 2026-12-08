@@ -18,16 +18,20 @@ export async function loadGames(
   asOf: Date,
 ): Promise<Game[]> {
   // Limit the finished sample before reading timeline JSON. A matching player slot is required.
-  const ids = await tx.$queryRaw<{ id: string }[]>`
-    SELECT m.id FROM matches m JOIN match_participants p ON p.match_id=m.id AND p.owner_id=m.owner_id
-    WHERE p.player_id=${playerId}::uuid AND m.owner_id=${ownerId}::uuid AND p.role IS NOT NULL
+  const rows = await tx.$queryRaw<{ id: string; slot: number }[]>`
+    SELECT m.id, p.participant_slot AS slot FROM matches m JOIN match_participants p ON p.match_id=m.id AND p.owner_id=m.owner_id
+    JOIN players a ON a.owner_id=p.owner_id AND a.id=${playerId}::uuid
+      AND (a.id=p.player_id OR (p.player_id IS NULL AND a.puuid=p.external_puuid))
+    WHERE m.owner_id=${ownerId}::uuid AND p.role IS NOT NULL
       AND m.source=${filters.source}::"MatchSource" AND m.queue_id=420 AND m.duration_seconds>=300
       AND m.played_at<=${asOf} AND m.played_at + m.duration_seconds * interval '1 second' <= ${asOf}
       ${filters.patch ? Prisma.sql`AND m.patch=${filters.patch}` : Prisma.empty}
     ORDER BY m.played_at DESC, m.external_match_id COLLATE "C" ASC LIMIT ${filters.limit}`;
+  const ownSlots = new Map(rows.map((r) => [r.id, r.slot]));
   const matches = await tx.match.findMany({
-    where: { ownerId, id: { in: ids.map((r) => r.id) } },
+    where: { ownerId, id: { in: [...ownSlots.keys()] } },
     select: {
+      id: true,
       externalMatchId: true,
       playedAt: true,
       durationSeconds: true,
@@ -40,7 +44,6 @@ export async function loadGames(
         orderBy: { participantSlot: "asc" },
         select: {
           participantSlot: true,
-          playerId: true,
           side: true,
           role: true,
           stats: true,
@@ -50,7 +53,7 @@ export async function loadGames(
     },
   });
   return matches.flatMap((match) => {
-    const own = match.participants.find((p) => p.playerId === playerId);
+    const own = match.participants.find((p) => p.participantSlot === ownSlots.get(match.id));
     if (!own) return [];
     const timeline =
       match.timeline?.status === "AVAILABLE" ? timelinePayload.safeParse(match.timeline.payload) : null;

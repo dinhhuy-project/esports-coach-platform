@@ -171,9 +171,9 @@ S (phối hợp) lấy trung bình có trọng số mười cặp trong chính p
 
 | API dưới `/api/v1` | Hành vi |
 |---|---|
-| POST `/opponents/:id/scout` | Nhận `{source?, patch?, limit?}`. Mặc định RIOT, mọi patch, 50 trận. Limit từ 30 đến 50. Trả 201 cùng `{id,evidence}` cho một phiên bản mới. Chỉ nhận đội OPPONENT của HLV. |
+| POST `/opponents/:id/scout` | Nhận `{source?, patch?, limit?}`. Mặc định RIOT, mọi patch, 50 trận. Limit từ 30 đến 50. Trả 201 cùng `{id,evidence}` cho một phiên bản mới. Chỉ nhận đội OPPONENT của HLV. Với RIOT, `players[].riotId` trả `null` khi chưa có xác minh cho tên hiện tại. Xung đột tài khoản đã phát hiện trả 409 `IDENTITY_CHANGED`. |
 | GET `/opponents/:id/scout?report=<uuid>` | Đọc đúng phiên bản thuộc đối thủ và HLV. Trả 404 khi ID lồng không khớp. |
-| POST `/preparations/:id/scouting` | Nhận `{reportId}`. FK kiểm tra đồng thời báo cáo, đối thủ và owner. Chốt cùng báo cáo là idempotent. Báo cáo khác sau khi đã chốt trả 409. GET hồ sơ chuẩn bị M05 trả thêm `scoutingId`. |
+| POST `/preparations/:id/scouting` | Nhận `{reportId}`. FK kiểm tra đồng thời báo cáo, đối thủ và owner. Chốt cùng báo cáo là idempotent. Báo cáo khác sau khi đã chốt trả 409. Lần chốt đầu của báo cáo RIOT `scouting-1.0.0` có bằng chứng trận trả 409 `SCOUTING_REFRESH_REQUIRED`. GET hồ sơ chuẩn bị M05 trả thêm `scoutingId`. |
 | POST `/sync/jobs` | Chấp nhận thêm `queueId` bằng 420 hoặc 440, mặc định 420. Chỉ cho phép tạo job 440 cho cầu thủ đối thủ đang hoạt động. Queue được lưu trong checkpoint và kiểm tra lại khi nhập chi tiết từng trận. Một job còn hoạt động ở queue khác trả 409. |
 
 Nguồn, cửa sổ và mẫu số gắn với mỗi báo cáo. Bằng chứng Solo/Duo được nhóm theo cầu thủ và vai trò trong trận. Bằng chứng Flex được nhóm theo cùng năm người trong một trận đã xác minh. Nếu roster đối thủ chưa biết vai trò, API roster nhận `primaryRole: null` và `eligibleRoles: []`. Đội HOME vẫn cần vai trò chính. [Quy tắc và giới hạn mẫu](DECISIONS.md#m06--08-12-2026)

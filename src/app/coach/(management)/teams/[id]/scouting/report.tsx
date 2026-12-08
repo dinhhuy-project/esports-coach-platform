@@ -58,7 +58,9 @@ export function ReportView({ report: r }: { report: Report }) {
                 <Link href={"/coach/players/" + p.id}>{p.name}</Link>
               </h3>
               <p>
-                {p.riotId} · Vai trò HLV khai báo · {p.declaredRole ?? "Chưa rõ vai trò"}
+                {r.version === "scouting-1.0.0" && r.filters.source === "RIOT"
+                  ? `${p.riotId} (Riot ID khai báo khi lập bản cũ, chưa xác minh)`
+                  : p.riotId ?? "Riot ID chưa xác minh"} · Vai trò HLV khai báo · {p.declaredRole ?? "Chưa rõ vai trò"}
               </p>
             </div>
             {!p.roles.length && (

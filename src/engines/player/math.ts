@@ -1,5 +1,14 @@
-import { minimumCoverage } from "@/config/player-analytics";
+import { confidenceRules, halfLifeDays, minimumCoverage } from "@/config/player-analytics";
 import type { Value } from "./types";
+
+export function recencyWeight(playedAt: string, asOf: number) {
+  return 2 ** (-(asOf - Date.parse(playedAt)) / 86400000 / halfLifeDays);
+}
+export function sampleConfidence(n: number, coverage = 1, meanRecency = 1) {
+  let level = confidenceRules.thresholds.filter((threshold) => n >= threshold).length;
+  if (coverage < confidenceRules.coverage || meanRecency < confidenceRules.meanRecency) level = Math.max(0, level - 1);
+  return (["INSUFFICIENT", "LOW", "MEDIUM", "HIGH"] as const)[level];
+}
 
 export const round = (value: number) => Math.round(value * 10000) / 10000;
 export function normalize(raw: Value, [lo, hi]: [number, number], invert = false): Value {

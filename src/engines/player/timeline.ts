@@ -58,9 +58,8 @@ function difference(a?: Value, b?: Value) {
   return a != null && b != null ? a - b : null;
 }
 
-export function timelineMetrics(game: Game, self: Slot, role: Role) {
-  const endTime = game.duration * 1000;
-  const snapshot = endTime >= 15 * minute ? boundary(game.frames, 15 * minute) : null;
+export function laneDifferentials(game: Game, self: Slot, role: Role) {
+  const snapshot = game.duration * 1000 >= 15 * minute ? boundary(game.frames, 15 * minute) : null;
   const opponents = game.slots.filter((p) => p.side !== self.side && p.role === self.role);
   const own = snapshot?.participantFrames[self.slot];
   const opp =
@@ -68,6 +67,15 @@ export function timelineMetrics(game: Game, self: Slot, role: Role) {
       ? snapshot?.participantFrames[opponents[0].slot]
       : undefined;
   const cs = (p: typeof own) => sum([p?.minionsKilled ?? null, p?.jungleMinionsKilled ?? null]);
+  return {
+    gd15: difference(own?.totalGold, opp?.totalGold),
+    xp15: difference(own?.xp, opp?.xp),
+    cs15: difference(cs(own), cs(opp)),
+  };
+}
+
+export function timelineMetrics(game: Game, self: Slot, role: Role) {
+  const endTime = game.duration * 1000;
   let earlyKp: Value = null,
     earlyObjectives: Value = null;
   const phaseScores = byKey(phases, (phase) => {
@@ -96,9 +104,7 @@ export function timelineMetrics(game: Game, self: Slot, role: Role) {
   const objectives = span(game.frames, 0, endTime) ? participation(game, self, 0, endTime, true, true) : null;
   return {
     phases: phaseScores,
-    gd15: difference(own?.totalGold, opp?.totalGold),
-    xp15: difference(own?.xp, opp?.xp),
-    cs15: difference(cs(own), cs(opp)),
+    ...laneDifferentials(game, self, role),
     earlyKp,
     earlyObjectives,
     objectives,

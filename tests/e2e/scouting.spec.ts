@@ -49,6 +49,8 @@ test("reviews opponent evidence and reopens the same confirmed report from prepa
         .getByText("Chưa rõ vai trò", { exact: true }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Báo cáo đối thủ" }).click();
+    await page.getByRole("button", { name: "Tạo báo cáo" }).click();
+    await expect(page.getByText(/Riot ID chưa xác minh/)).toHaveCount(5);
     await page.getByLabel("Nguồn dữ liệu").selectOption("DEMO");
     await page.getByRole("button", { name: "Tạo báo cáo" }).click();
     await expect(page.getByText(/2 trận xác minh/)).toBeVisible();

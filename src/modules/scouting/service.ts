@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { reportSchema, scoutPlayer, teamResults, type TeamGame } from "@/engines/scouting/report";
 import type { Filters } from "@/engines/player/types";
 import { statsSchema } from "@/integrations/riot/contracts";
+import { checkpointSchema } from "@/modules/sync/checkpoint";
 import { loadGames } from "@/modules/analytics/service";
 const missing = () =>
   new ApiError(404, "NOT_FOUND", "Không tìm thấy đối thủ, báo cáo hoặc hồ sơ chuẩn bị tương ứng.");
@@ -63,6 +64,26 @@ async function teamGames(
     };
   });
 }
+async function verifiedRiotId(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  player: { id: string; gameName: string; tagLine: string; platform: string; puuid: string | null },
+) {
+  if (!player.puuid) return null;
+  const { gameName, tagLine, platform } = player;
+  const job = await tx.syncJob.findFirst({
+    where: {
+      ownerId, playerId: player.id, checkpoint: { path: ["identity"], equals: { gameName, tagLine, platform } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { checkpoint: true, errorCode: true },
+  });
+  if (job?.errorCode === "IDENTITY_CHANGED")
+    throw new ApiError(409, "IDENTITY_CHANGED", `Hãy kiểm tra và đồng bộ lại Riot ID ${gameName}#${tagLine} trước khi tạo báo cáo.`);
+  const proof = checkpointSchema.safeParse(job?.checkpoint);
+  return proof.success && proof.data.puuid === player.puuid ? gameName + "#" + tagLine : null;
+}
+
 export class ScoutingService {
   constructor(private db: PrismaClient) {}
   generate(ownerId: string, opponentId: string, filters: Filters) {
@@ -77,7 +98,7 @@ export class ScoutingService {
               orderBy: [{ activeFrom: "asc" }, { id: "asc" }],
               select: {
                 primaryRole: true,
-                player: { select: { id: true, displayName: true, gameName: true, tagLine: true } },
+                player: { select: { id: true, displayName: true, gameName: true, tagLine: true, platform: true, puuid: true } },
               },
             },
           },
@@ -86,11 +107,12 @@ export class ScoutingService {
         const asOf = new Date(),
           players = [];
         for (const { player, primaryRole } of opponent.rosters) {
+          const riotId = filters.source === "RIOT" ? await verifiedRiotId(tx, ownerId, player) : player.gameName + "#" + player.tagLine;
           const games = await loadGames(tx, ownerId, player.id, filters, asOf);
           players.push({
             id: player.id,
             name: player.displayName,
-            riotId: player.gameName + "#" + player.tagLine,
+            riotId,
             declaredRole: primaryRole,
             roles: scoutPlayer(games, filters, asOf.toISOString()),
           });
@@ -106,7 +128,7 @@ export class ScoutingService {
           individualQueue: 420,
           teamQueue: 440,
           players,
-          team: teamResults(await teamGames(tx, ownerId, opponentId, filters, asOf)),
+          team: teamResults(await teamGames(tx, ownerId, opponentId, filters, asOf), asOf.toISOString()),
         });
         const report = await tx.scoutingReport.create({
           data: { ownerId, opponentId, computedAt: asOf, evidence },
@@ -129,10 +151,19 @@ export class ScoutingService {
     return this.db.$transaction(async (tx) => {
       const report = await tx.scoutingReport.findFirst({
         where: { ownerId, id: reportId },
-        select: { opponentId: true },
+        select: { opponentId: true, evidence: true },
       });
       if (!report) throw missing();
       const where = { ownerId, id: preparationId, opponentId: report.opponentId };
+      const evidence = reportSchema.parse(report.evidence);
+      if (evidence.version === "scouting-1.0.0" && evidence.filters.source === "RIOT" &&
+          (evidence.team.games.length || evidence.players.some(p => p.roles.length))) {
+        const current = await tx.matchupPreparation.findFirst({ where, select: { scoutingId: true } });
+        if (!current) throw missing();
+        if (current.scoutingId === reportId) return { preparationId, reportId };
+        if (current.scoutingId) throw new ApiError(409, "SCOUTING_CONFIRMED", "Hồ sơ đã chốt một báo cáo khác.");
+        throw new ApiError(409, "SCOUTING_REFRESH_REQUIRED", "Hãy tạo lại báo cáo để xác minh Riot ID trước khi chốt.");
+      }
       const attached = await tx.matchupPreparation.updateMany({
         where: { ...where, scoutingId: null },
         data: { scoutingId: reportId },

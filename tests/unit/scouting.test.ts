@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { analyticsGame, cutoff, demoFilter } from "../../prisma/fixtures/player-analytics";
-import { scoutPlayer } from "@/engines/scouting/report";
+import { scoutPlayer, teamResults, type TeamGame } from "@/engines/scouting/report";
 import { normalizeMatch } from "@/integrations/riot/contracts";
 import { sampleMatch, fixtureIds } from "../fixtures/riot";
 
@@ -95,4 +95,40 @@ it("accepts Flex details only when explicitly requested and preserves the Solo/D
   raw.info.queueId = 440;
   expect(normalizeMatch(raw, fixtureIds[0], "fixture-puuid-0")).toBeNull();
   expect(normalizeMatch(raw, fixtureIds[0], "fixture-puuid-0", 440)?.queueId).toBe(440);
+});
+
+it("measures jungle GD15 independently of the metrics weighted in the jungle profile", () => {
+  const games = Array.from({ length: 5 }, (_, i) => analyticsGame(i, "JUNGLE"));
+  for (const game of games) {
+    game.frames[15].participantFrames["2"].totalGold = 4500;
+    game.frames[15].participantFrames["7"].totalGold = 5000;
+  }
+  const jungle = () => scoutPlayer(games, demoFilter, cutoff)[0];
+  expect(jungle()).toMatchObject({ role: "JUNGLE", medianGd15: -500, deficit: { count: 5, total: 5 }, laneWeakness: true });
+  games[0].frames.splice(15, 1);
+  games[1].slots[5].role = "JUNGLE";
+  expect(jungle()).toMatchObject({ medianGd15: -500, deficit: { total: 3 }, laneWeakness: null });
+});
+
+it.each([
+  [6249, 4688, null], [4, 3, "CARRY"], [15001, 21250, null], [12, 17, "WEAK_SIDE"],
+] as const)("applies resource thresholds before rounding (%i versus four allies with %i)", (own, ally, expected) => {
+  const games = Array.from({ length: 5 }, (_, i) => analyticsGame(i));
+  for (const g of games) for (const s of g.slots) {
+    s.stats!.goldEarned = s.stats!.totalDamageDealtToChampions = s.slot === g.ownSlot ? own : ally;
+  }
+  expect(scoutPlayer(games, demoFilter, cutoff)[0].hypothesis).toBe(expected);
+});
+
+it("bases Flex result confidence on known outcomes, coverage and recency at the snapshot time", () => {
+  const games: TeamGame[] = Array.from({ length: 30 }, (_, i) => ({
+    id: String(i), at: "2026-12-01T00:00:00.000Z", win: true, patch: "16.23", side: "BLUE",
+    members: [], goldLeader: null, damageLeader: null,
+  }));
+  expect(teamResults(games, cutoff).confidence).toBe("HIGH");
+  expect(teamResults(games, "2027-03-01T00:00:00.000Z").confidence).toBe("MEDIUM");
+  expect(teamResults(games, "2026-12-31T00:00:00.000Z").confidence).toBe("HIGH");
+  const unknown = games.slice(0, 8).map((g) => ({ ...g, win: null }));
+  expect(teamResults([...games, ...unknown], cutoff)).toMatchObject({ confidence: "MEDIUM", results: { total: 30 } });
+  expect(teamResults(unknown, cutoff)).toMatchObject({ confidence: "INSUFFICIENT", results: { total: 0, rate: null } });
 });

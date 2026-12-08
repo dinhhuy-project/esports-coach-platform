@@ -1,7 +1,6 @@
 import {
   algorithmVersion,
   aggressionWeights,
-  confidenceRules,
   poolRules,
   bounds,
   componentMetrics,
@@ -15,11 +14,10 @@ import {
   type Metric,
   type Role,
 } from "@/config/player-analytics";
-import { average, byKey, composite, consistency, effectiveSample, normalize, ratio, round, sum } from "./math";
+import { average, byKey, composite, consistency, effectiveSample, normalize, ratio, recencyWeight, round, sampleConfidence, sum } from "./math";
 import { timelineMetrics } from "./timeline";
 import type { Filters, Game, MatchEvidence, Profile, Slot, Value } from "./types";
 
-const day = 86400000;
 const rounded = (value: Value) => (value === null ? null : round(value));
 function evaluate(game: Game, self: Slot, role: Role, asOf: number): MatchEvidence {
   const stats = self.stats,
@@ -83,7 +81,7 @@ function evaluate(game: Game, self: Slot, role: Role, asOf: number): MatchEviden
     win: game.winningSide === null ? null : game.winningSide === self.side,
     coverage: round(coverage),
     score: rounded(score),
-    weight: 2 ** (-(asOf - Date.parse(game.playedAt)) / day / halfLifeDays),
+    weight: recencyWeight(game.playedAt, asOf),
     timeline: game.frames.length > 0,
     metrics,
     components: scores,
@@ -174,8 +172,6 @@ export function calculateProfiles(input: Game[], filters: Filters, asOf: string)
     const valid = history.filter((g) => g.score !== null);
     const coverage = rounded(average(history.map((g) => ({ value: g.coverage, weight: g.weight })))) ?? 0;
     const recent = valid.length ? valid.reduce((s, g) => s + g.weight, 0) / valid.length : 0;
-    let level = confidenceRules.thresholds.filter((threshold) => valid.length >= threshold).length;
-    if (coverage < confidenceRules.coverage || recent < confidenceRules.meanRecency) level = Math.max(0, level - 1);
     return {
       ...filters,
       queueId: 420,
@@ -190,7 +186,7 @@ export function calculateProfiles(input: Game[], filters: Filters, asOf: string)
       windowEnd: history[0]?.playedAt ?? null,
       effectiveSample: effectiveSample(valid.map((g) => g.weight)),
       coverage,
-      confidence: (["INSUFFICIENT", "LOW", "MEDIUM", "HIGH"] as const)[level],
+      confidence: sampleConfidence(valid.length, coverage, recent),
       performance: evidence(valid, (g) => g.score).score,
       consistency: consistency(valid.map((g) => g.score!)),
       components: byKey(components, (key) => evidence(history, (g) => g.components[key])),

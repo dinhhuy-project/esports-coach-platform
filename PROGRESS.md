@@ -220,3 +220,22 @@ Bắt đầu từ cây Git sạch ở `265a389` (M05). M04 và M05 đã nghiệm
 Các lượt kiểm tra ban đầu phát hiện fixture chọn sai vị trí của đối thủ TOP, locator trùng với option ẩn và thao tác reload xảy ra trước khi điều hướng xong. Đã sửa dữ liệu kiểm thử, giới hạn locator theo cầu thủ và chờ URL đúng trước khi reload. Lượt E2E chạy sáu worker cũng gặp HTTP 429 do máy chủ giới hạn bốn phép kiểm tra mật khẩu đồng thời. Playwright hiện chạy tối đa bốn worker. Lượt đầy đủ sau sửa đạt 13/13, gồm cả ca kiểm tra rate limit. Hai lỗi tham số SQL trong công cụ tạo dữ liệu nâng cấp tạm đã được sửa trước khi xác minh lại migration M05 → M06.
 
 Các tiêu chí trong kế hoạch M06 đã được xác minh cục bộ. Luồng Flex được kiểm tra bằng adapter giả lập và DEMO. Chưa chạy smoke Flex với Riot thật hoặc CI trên GitHub cho M06. Migration và seed nghiệm thu chỉ chạy trên PostgreSQL test.
+
+### M06 · Sửa sáu phát hiện sau rà soát, 08-12-2026
+
+| Phát hiện | Kết quả đã kiểm tra |
+|---|---|
+| Riot ID mới bị gắn với lịch sử tài khoản cũ | Đổi `One#VN` sang `Two#VN` cho nhãn chưa xác minh. Khi adapter trả PUUID khác, tạo báo cáo trả 409. Đổi tên hợp lệ về cùng PUUID cho đúng tên mới và vẫn giữ một trận. Bản RIOT 1.0.0 có bằng chứng trận phải tạo lại trước lần chốt đầu. Bản đã chốt vẫn đọc và chốt lại đúng ID. |
+| Thiếu trận Solo/Duo nhập trước khi thêm cầu thủ | Tìm đúng slot JUNGLE bằng PUUID trong cùng HLV. HLV khác dùng cùng PUUID thấy 0 trận. Sau khi nhập lại và gắn trực tiếp slot với cầu thủ, mẫu vẫn là 1. |
+| Thiếu GD15 cho người đi rừng | Năm trận đủ dữ liệu cho 5/5 trận âm, trung vị −500 vàng. Bỏ một frame và làm mơ hồ vai trò đối phương ở một trận khác còn 3 mẫu, chưa đủ kết luận yếu đường. |
+| Tin cậy Flex bỏ qua tuổi và độ phủ | Với 30 kết quả biết được, dữ liệu mới đạt HIGH. Cùng mẫu ở mốc tính muộn hơn đạt MEDIUM. Thêm tám trận thiếu kết quả cũng hạ một bậc. Toàn bộ kết quả trống trả INSUFFICIENT. |
+| Làm tròn trước ngưỡng tài nguyên | Test kiểm tra cả hai mép. Dưới 25% và trên 15% dù rất sát ngưỡng vẫn chưa gán nhãn. Đúng 25% hoặc 15% gán nhãn tương ứng khi đủ mẫu. |
+| DEMO trùng tướng, K/D/A lệch timeline | Kiểm tra 19 trận có 10 tướng phân biệt. Đối chiếu K/D/A từng slot với sự kiện trong mọi timeline có sẵn. Hai lần chạy lại seed trên fixture kiểu cũ giữ ID trận, roster, 19 trận và bằng chứng của báo cáo đã chốt. |
+
+Trước khi sửa, `npm test -- tests/unit/scouting.test.ts` thất bại 4/10 ca, `npm run test:integration -- tests/integration/scouting.test.ts` thất bại 3/6 ca. Sau khi sửa, hai lượt chạy riêng đạt 10/10 và 6/6. Hai ca tương thích bản cũ được bổ sung sau đó và nằm trong lượt tích hợp đầy đủ.
+
+Trên Node 22.23.5, `npm test` đạt **50/50**, `npm run test:integration` đạt **32/32** trên PostgreSQL `esports_coach_test` tại cổng 55433. Sáu migration hiện có đã được áp dụng trước lượt kiểm tra. Lần chạy tích hợp đầy đủ đầu tiên có hai ca quá 5 giây và lỗi FK khi bộ sync dọn ID tướng dùng chung với scouting. Đã tách ID fixture của hai bộ và chạy lại với timeout, assertion và mức song song gốc của Vitest. `npm run lint` và `npm run typecheck` đều exit 0.
+
+Production build (`npm run build`) exit 0. `npm run test:e2e` đạt **13/13** trên Chromium qua localhost, gồm nhãn Riot ID chưa xác minh cho cả năm người, 8/15 trận chết sớm, bằng chứng chuyên tướng và mở lại đúng bản đã chốt. `git diff --check` đạt. Lượt này dùng adapter Riot giả lập và PostgreSQL test. Chưa chạy smoke với Riot thật hoặc CI trên GitHub. Dừng ở M06.
+
+Quyết định về xác minh tài khoản, phiên bản snapshot và các ngưỡng được ghi tại [D43](docs/DECISIONS.md#m06--08-12-2026).
