@@ -1,30 +1,14 @@
 import { Prisma, type PrismaClient } from "../src/generated/prisma/client";
+import { demoChampions, insertDemoChampions } from "./fixtures/champions";
 import { analyticsGame } from "./fixtures/player-analytics";
 
-const champions = [
-  [86, "Garen"],
-  [19, "Warwick"],
-  [1, "Annie"],
-  [22, "Ashe"],
-  [89, "Leona"],
-  [24, "Jax"],
-  [254, "Vi"],
-  [103, "Ahri"],
-  [51, "Caitlyn"],
-  [40, "Janna"],
-] as const;
 export async function seedAnalyticsDemo(db: PrismaClient, ownerId: string) {
   return db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"demo:analytics:" + ownerId},0))`;
       if (!(await tx.user.findFirst({ where: { id: ownerId, isDemo: true }, select: { id: true } })))
         throw new Error("Cần workspace DEMO.");
-      for (const [id, name] of champions)
-        await tx.champion.upsert({
-          where: { id },
-          create: { id, name, slug: name, catalogVersion: "DEMO" },
-          update: {},
-        });
+      await insertDemoChampions(tx, demoChampions);
       const puuid = "DEMO-M04-Flex";
       const p = await tx.player.upsert({
         where: { ownerId_puuid: { ownerId, puuid } },
@@ -81,7 +65,7 @@ export async function seedAnalyticsDemo(db: PrismaClient, ownerId: string) {
             role: slot.role,
             side: slot.side,
             stats,
-            championId: champions[(slot.slot - 1 + (i % 3 === 2 ? 5 : 0)) % 10][0],
+            championId: demoChampions[(slot.slot - 1 + (i % 3 === 2 ? 5 : 0)) % 10][0],
             playerId: self ? p.id : null,
           };
         });

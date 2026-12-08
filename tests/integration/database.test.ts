@@ -1,6 +1,8 @@
 import "dotenv/config";
+import { randomInt } from "node:crypto";
+import { insertDemoChampions } from "../../prisma/fixtures/champions";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, expect, it } from "vitest";
+import { afterAll, expect, it, vi } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { testDatabaseUrl } from "../database";
 
@@ -23,3 +25,31 @@ it("finds exactly one completed foundation migration", async () => {
   `;
   expect(migrations).toEqual([{ migration_name: "20261206000000_foundation" }]);
 });
+
+it("seeds a cold catalog during a concurrent insert without overwriting Riot metadata", async () => {
+  const id = randomInt(1_000_000_000, 2_000_000_000);
+  const riot = { id, name: "Tên từ Riot", slug: "RiotFixture" + id, catalogVersion: "16.23.1" };
+  const picks = [[id, "Demo"], [id + 1, "DemoSpare" + id]] as const;
+  let competing: Promise<PromiseSettledResult<void>[]> | undefined;
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.champion.create({ data: riot });
+      competing = Promise.allSettled([db.$transaction((other) => insertDemoChampions(other, picks))]);
+      // Commit only once PostgreSQL confirms that the other writer is waiting on this transaction.
+      await vi.waitFor(async () => {
+        const [row] = await tx.$queryRaw<{ waiting: boolean }[]>`
+          SELECT EXISTS (SELECT FROM pg_locks l WHERE NOT l.granted AND pg_backend_pid() = ANY(pg_blocking_pids(l.pid))) AS waiting`;
+        expect(row.waiting).toBe(true);
+      }, { timeout: 5000 });
+    }, { timeout: 10000 });
+    const [result] = (await competing)!;
+    if (result.status === "rejected") throw result.reason;
+    await db.$transaction((tx) => insertDemoChampions(tx, picks));
+    expect(await db.champion.findMany({ where: { id: { in: [id, id + 1] } }, orderBy: { id: "asc" } })).toEqual([
+      riot, { id: id + 1, name: picks[1][1], slug: picks[1][1], catalogVersion: "DEMO" },
+    ]);
+  } finally {
+    await competing;
+    await db.champion.deleteMany({ where: { OR: [{ id, slug: riot.slug }, { id: id + 1, slug: picks[1][1] }] } });
+  }
+}, 15000);

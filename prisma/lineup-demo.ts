@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { roles, type Role } from "../src/config/player-analytics";
-import { analyticsGame, demoChampions } from "./fixtures/player-analytics";
+import { demoChampions, insertDemoChampions } from "./fixtures/champions";
+import { analyticsGame } from "./fixtures/player-analytics";
 
 const players = ["An", "Bảo", "Chi", "Duy", "Hà", "Minh"];
 export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: string) {
@@ -53,12 +54,7 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
         });
         ids.push(p.id);
       }
-      for (const [id, name] of demoChampions)
-        await tx.champion.upsert({
-          where: { id },
-          create: { id, name, slug: name, catalogVersion: "DEMO" },
-          update: {},
-        });
+      await insertDemoChampions(tx, demoChampions);
       const anchor = new Date().toISOString();
       for (let i = 0; i < 12; i++) {
         const g = analyticsGame(i, "TOP", anchor);

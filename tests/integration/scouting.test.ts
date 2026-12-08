@@ -4,6 +4,10 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
 import { timelinePayload } from "@/engines/player/types";
 import { statsSchema } from "@/integrations/riot/contracts";
+import { matchHistory } from "@/modules/sync/history";
+import { updatePlayer, deletePlayer } from "@/modules/players/service";
+import { LineupService } from "@/modules/lineups/service";
+import { pairKey } from "@/engines/lineup/synergy";
 import { AnalyticsService } from "@/modules/analytics/service";
 import { ScoutingService } from "@/modules/scouting/service";
 import { SyncService } from "@/modules/sync/service";
@@ -12,6 +16,7 @@ import { removeLineupFixtures } from "../fixtures/lineup-db";
 import { fixtureSource, sampleMatch } from "../fixtures/riot";
 import { testDatabaseUrl } from "../database";
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/db", () => ({ getDb: () => db }));
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
 const svc = new ScoutingService(db),
   filter = { source: "DEMO" as const, limit: 50, patch: null };
@@ -227,12 +232,16 @@ it("resolves a previously unlinked Solo slot within the owner and counts it once
   const first = await roster.add("One");
   await roster.run(first);
   const second = await roster.add("Two", "fixture-puuid-1");
-  await foreign.add("Two", "fixture-puuid-1");
+  const foreignId = await foreign.add("Two", "fixture-puuid-1");
+  const history = async () => (await matchHistory(roster.ownerId, second, 1)).matches.map(p => p.match.externalMatchId);
+  expect(await history()).toEqual(["VN2_70001"]);
+  expect((await matchHistory(foreign.ownerId, foreignId, 1)).matches).toEqual([]);
   const player = async () => (await roster.report()).evidence.players.find(p => p.id === second);
   expect(await player()).toMatchObject({ riotId: null, roles: [{ role: "JUNGLE", sample: 1 }] });
   expect((await foreign.report()).evidence.players[0].roles).toEqual([]);
   await roster.run(second);
   expect(await player()).toMatchObject({ riotId: "Two#VN", roles: [{ role: "JUNGLE", sample: 1 }] });
+  expect(await history()).toEqual(["VN2_70001"]);
 });
 
 it("seeds ten distinct champion picks and derives the scoreboard from the synthetic kill events", async () => {
@@ -291,4 +300,31 @@ it("repairs only the old synthetic fixture in place and leaves the confirmed sna
   expect(statsSchema.parse(restored[0].stats).kills).toBeLessThan(31);
   expect(await db.match.count({ where: { ownerId: owner, source: "DEMO" } })).toBe(19);
   expect(await svc.read(owner, opponent, old.id)).toEqual(old.evidence);
+});
+
+it("retains a stored pair observation when a teammate joins after import", async () => {
+  const roster = await riotRoster(), source = { source: "RIOT" as const, patch: null };
+  const one = await roster.add("One");
+  await roster.run(one);
+  const two = await roster.add("Two", "fixture-puuid-1");
+  const team = await db.team.create({ data: { ownerId: roster.ownerId, name: "Home", kind: "HOME", region: "VN" } });
+  const memberships = [[one, "TOP"], [two, "JUNGLE"]] as const;
+  for (const [i, [playerId, role]] of memberships.entries()) {
+    await db.teamRoster.create({ data: { ownerId: roster.ownerId, teamId: team.id, teamKind: "HOME",
+      primaryRole: role, eligibleRoles: [role], homeSlot: i + 1, playerId } });
+  }
+  const matrix = new LineupService(db);
+  const observed = async () => (await matrix.matrix(roster.ownerId, team.id, source)).pairs[pairKey(one, "TOP", two, "JUNGLE")];
+  expect(await observed()).toMatchObject({ games: 1, kills: { joint: 1, total: 1 } });
+  await roster.run(two);
+  expect(await observed()).toMatchObject({ games: 1, kills: { joint: 1, total: 1 } });
+});
+
+it("protects an account with stored PUUID evidence before its first personal sync", async () => {
+  const roster = await riotRoster();
+  await roster.run(await roster.add("One"));
+  const player = await db.player.create({ data: { ownerId: roster.ownerId, displayName: "Two", gameName: "Two",
+    tagLine: "VN", platform: "VN2", puuid: "fixture-puuid-1" } });
+  await expect(updatePlayer(roster.ownerId, player.id, { puuid: "another-puuid" })).rejects.toMatchObject({ status: 409, code: "ACCOUNT_IN_USE" });
+  await expect(deletePlayer(roster.ownerId, player.id)).rejects.toMatchObject({ status: 409, code: "RESOURCE_IN_USE" });
 });

@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { roles } from "../src/config/player-analytics";
-import { analyticsGame, demoChampions } from "./fixtures/player-analytics";
+import { demoChampions, insertDemoChampions } from "./fixtures/champions";
+import { analyticsGame } from "./fixtures/player-analytics";
 const name = "Sông Hồng · DEMO M06";
 const marks = roles.map((_, i) => "DEMO-M06-" + i);
 function scoutingGame(index: number, asOf: string) {
@@ -39,7 +40,7 @@ export async function seedScoutingDemo(db: PrismaClient, ownerId: string) {
     async (tx) => {
       const owner = await tx.$queryRaw<
         { id: string }[]
-      >`SELECT id FROM users WHERE id=${ownerId}::uuid AND is_demo FOR UPDATE`;
+      >`SELECT id FROM users WHERE id=${ownerId}::uuid AND is_demo FOR NO KEY UPDATE`;
       if (!owner.length) throw Error("Cần tài khoản DEMO.");
       const existing = await tx.player.findMany({
         where: { ownerId, puuid: { in: marks } },
@@ -84,12 +85,7 @@ export async function seedScoutingDemo(db: PrismaClient, ownerId: string) {
           },
         });
       }
-      for (const [id, name] of demoChampions)
-        await tx.champion.upsert({
-          where: { id },
-          create: { id, name, slug: name, catalogVersion: "DEMO" },
-          update: {},
-        });
+      await insertDemoChampions(tx, demoChampions);
       const asOf = new Date().toISOString();
       for (let i = 0; i < 19; i++) {
         const previous = matches[i];

@@ -12,6 +12,13 @@ export const playerMissing = () => new ApiError(404, "PLAYER_NOT_FOUND", "Không
 const duplicate = "Tài khoản Riot này đã có trong danh sách cầu thủ.";
 type PlayerInput = z.infer<typeof playerInput>;
 
+export function playerMatchSlots(ownerId: string, player: { id: string; puuid: string | null }): Prisma.MatchParticipantWhereInput {
+  const direct = { playerId: player.id };
+  return player.puuid
+    ? { ownerId, OR: [direct, { playerId: null, externalPuuid: player.puuid }] }
+    : { ownerId, ...direct };
+}
+
 export function listPlayers(ownerId: string) {
   return getDb().player.findMany({ where: { ownerId }, select: playerFields, orderBy: [{ displayName: "asc" }, { id: "asc" }] });
 }
@@ -59,7 +66,7 @@ export function updatePlayer(ownerId: string, id: string, data: z.infer<typeof p
     if (!current) throw playerMissing();
     const next = { ...current, ...data };
     if (current.puuid && current.puuid !== next.puuid && (current.soloRank ||
-        await tx.matchParticipant.count({ where: { ownerId, playerId: id } }))) {
+        await tx.matchParticipant.findFirst({ where: playerMatchSlots(ownerId, current), select: { matchId: true } }))) {
       throw new ApiError(409, "ACCOUNT_IN_USE", "Hồ sơ đã đồng bộ. Hãy tạo hồ sơ riêng cho tài khoản Riot khác.");
     }
     if (next.gameName !== current.gameName || next.tagLine !== current.tagLine || next.platform !== current.platform) {
@@ -73,6 +80,12 @@ export function updatePlayer(ownerId: string, id: string, data: z.infer<typeof p
 }
 
 export async function deletePlayer(ownerId: string, id: string) {
-  const { count } = await writeResource(() => getDb().player.deleteMany({ where: { ownerId, id } }), duplicate);
-  if (!count) throw playerMissing();
+  return writeResource(() => getDb().$transaction(async (tx) => {
+    const [player] = await tx.$queryRaw<{ id: string; puuid: string | null }[]>`
+      SELECT id, puuid FROM players WHERE owner_id=${ownerId}::uuid AND id=${id}::uuid FOR UPDATE`;
+    if (!player) throw playerMissing();
+    if (await tx.matchParticipant.findFirst({ where: playerMatchSlots(ownerId, player), select: { matchId: true } }))
+      throw new ApiError(409, "RESOURCE_IN_USE", "Cầu thủ đã có lịch sử trận. Hãy giữ lại hồ sơ.");
+    await tx.player.delete({ where: { ownerId, id } });
+  }), duplicate);
 }

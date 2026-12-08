@@ -18,7 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M07 — Four-layer Tactical Engine](plans/M07.md) là mốc kế tiếp trong lộ trình, trạng thái `NOT_STARTED`. Phiên triển khai kết thúc tại M06.
+[M07 — Four-layer Tactical Engine](plans/M07.md) ở trạng thái `NOT_STARTED`. Bước xác minh còn lại sau rà soát M01–M06 là chạy GitHub Actions trên commit chứa bản sửa. [Workflow thất bại trên `3b918d7`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48013167145).
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -239,3 +239,27 @@ Trên Node 22.23.5, `npm test` đạt **50/50**, `npm run test:integration` đ�
 Production build (`npm run build`) exit 0. `npm run test:e2e` đạt **13/13** trên Chromium qua localhost, gồm nhãn Riot ID chưa xác minh cho cả năm người, 8/15 trận chết sớm, bằng chứng chuyên tướng và mở lại đúng bản đã chốt. `git diff --check` đạt. Lượt này dùng adapter Riot giả lập và PostgreSQL test. Chưa chạy smoke với Riot thật hoặc CI trên GitHub. Dừng ở M06.
 
 Quyết định về xác minh tài khoản, phiên bản snapshot và các ngưỡng được ghi tại [D43](docs/DECISIONS.md#m06--08-12-2026).
+
+### Rà soát M01–M06 trước M07 · 08-12-2026
+
+Đối chiếu checkout `3b918d7`, AGENTS.md, đặc tả V1.1, quy tắc trong 10 skill và sáu kế hoạch. GitHub ghi nhận lint, typecheck và unit thành công. Integration thất bại ở seed lineup với Prisma `P2002`, PostgreSQL `23505 / champions_pkey`. Build và E2E của lượt đó bị bỏ qua. [Workflow 48013167145](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48013167145)
+
+| Mốc | Phạm vi rà soát và kết quả |
+|---|---|
+| M01 | Kiểm tra lại phiên hết hạn, logout, giới hạn đăng nhập, quyền đọc/ghi của hai HLV và migration trên DB test. |
+| M02 | Giữ giới hạn sáu người khi thêm đồng thời, lịch sử membership và quyền theo HLV. Sửa đổi PUUID và xóa hồ sơ khi đã có trận nhập qua một cầu thủ khác. Hai thao tác nay trả 409 dù slot còn để trống player ID. |
+| M03 | Lịch sử Solo/Duo nay nhận slot theo PUUID cùng HLV khi chưa gắn player ID. Ca hồi quy kiểm tra cả trước và sau khi nhập lại cùng trận và kiểm tra HLV khác. Đã đối chiếu các ca retry/rate limit, lease, khử trùng và cập nhật checklist M03 theo bằng chứng đã lưu. |
+| M04 | Đối chiếu và chạy lại kiểm tra vai trò, nguồn, thời điểm kết thúc trận, thiếu dữ liệu so với số 0, tính lại và lưu nhãn HLV. Seed analytics dùng chung cách ghi catalog với M05 và M06. |
+| M05 | Ma trận trước đây cho 0 trận khi đồng đội được thêm sau lần nhập. Sửa phép lấy hai cửa sổ lịch sử để khôi phục đúng slot. Test nay thấy một trận, một mạng cùng tham gia cả trước và sau lần nhập lại. Kiểm tra lại ràng buộc sáu người, năm vai trò, khóa vị trí, xác nhận đồng thời và snapshot. |
+| M06 | Kiểm tra lại Riot ID, dữ liệu cá nhân 420 và dữ liệu đội 440, bằng chứng thiếu và báo cáo đã chốt. Khóa khi seed scouting vẫn tuần tự hóa hai lượt của cùng HLV và cho phép các seed khác tham chiếu HLV qua FK. |
+
+**Tái hiện và sửa lỗi CI.** Ca hồi quy giữ giao dịch chèn metadata Riot chưa commit rồi chờ PostgreSQL xác nhận seed DEMO đang tranh cùng ID. Với vòng `upsert(update: {})` cũ, test thất bại đúng `champions_pkey`. Ba seed nay dùng một lệnh `createMany({skipDuplicates:true})`, sắp ID tăng dần cùng thứ tự với Data Dragon. Test xác nhận metadata gốc còn nguyên và tướng thứ hai được chèn đúng một lần sau hai lượt seed. Khi hoàn thiện test, phép quan sát khóa ban đầu qua `pg_stat_activity` có lần không thấy kết nối mới trong cùng giao dịch. Chuyển sang quan sát trực tiếp `pg_locks` và `pg_blocking_pids`. [Quyết định D44](docs/DECISIONS.md#m06--08-12-2026)
+
+**Kiểm tra DB mới.** Áp dụng sáu migration trên một DB tạm mới của dịch vụ test. Với catalog ban đầu rỗng, gọi đồng thời seed M04, M05, M06 cho hai HLV rồi lặp lại cả sáu lời gọi. Cả hai lượt đều có đúng 10 tướng, 24 cầu thủ, 86 trận và 860 slot. Đã dọn DB tạm sau khi kiểm tra. Lượt tích hợp riêng cho database và scouting đạt 13/13 sau khi sửa các ca hồi quy.
+
+| Bộ kiểm tra trên bản sửa | Kết quả quan sát |
+|---|---|
+| Máy phát triển, Node 22.23.5 / npm 10.9.9 | `npm run lint` và `npm run typecheck` exit 0. `npm test` đạt 50/50, `npm run test:integration` đạt 35/35, `npm run build` exit 0 và `npm run test:e2e` đạt 13/13 trên Chromium. `git diff --check` đạt. |
+| Linux Debian Bookworm, Node 22.23.5, PostgreSQL 16.16 hoàn toàn mới | `npm ci` thành công. `npm run test:integration` áp dụng đủ sáu migration và đạt 35/35 với cấu hình Vitest của repository. Container và DB test riêng đã được dọn. |
+
+Các lượt kiểm tra trên dùng adapter Riot giả lập và dữ liệu test. Chưa chạy lại smoke Riot thật trong đợt rà soát này. Bản sửa ở working tree, chưa có kết quả GitHub Actions cho bản sửa. M07 vẫn ở trạng thái `NOT_STARTED`.

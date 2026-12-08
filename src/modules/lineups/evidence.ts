@@ -40,17 +40,18 @@ async function sharedGames(
   filters: Filters,
   asOf: Date,
 ): Promise<SharedGame[]> {
-  const shared = await tx.$queryRaw<{ match_id: string; players: string[] }[]>`
+  const shared = await tx.$queryRaw<{ match_id: string; players: Record<string, string> }[]>`
     WITH recent AS (
-      SELECT r.player_id,h.match_id FROM team_rosters r CROSS JOIN LATERAL (
-        SELECT m.id AS match_id FROM match_participants p JOIN matches m ON m.id=p.match_id AND m.owner_id=p.owner_id
-        WHERE p.player_id=r.player_id AND p.owner_id=r.owner_id AND p.role IS NOT NULL AND m.source=${filters.source}::"MatchSource"
+      SELECT r.player_id,h.match_id,h.slot FROM team_rosters r JOIN players a ON a.id=r.player_id AND a.owner_id=r.owner_id
+      CROSS JOIN LATERAL (
+        SELECT m.id AS match_id,p.participant_slot AS slot FROM match_participants p JOIN matches m ON m.id=p.match_id AND m.owner_id=p.owner_id
+        WHERE (p.player_id=r.player_id OR (p.player_id IS NULL AND p.external_puuid=a.puuid)) AND p.owner_id=r.owner_id AND p.role IS NOT NULL AND m.source=${filters.source}::"MatchSource"
           AND m.queue_id=420 AND m.duration_seconds>=300 AND m.played_at+m.duration_seconds*interval '1 second'<=${asOf}
           ${filters.patch ? Prisma.sql`AND m.patch=${filters.patch}` : Prisma.empty}
         ORDER BY m.played_at DESC,m.external_match_id COLLATE "C" LIMIT 50
       ) h WHERE r.team_id=${teamId}::uuid AND r.owner_id=${ownerId}::uuid AND r.active_to IS NULL
-    ) SELECT match_id,array_agg(DISTINCT player_id::text) AS players FROM recent GROUP BY match_id HAVING count(DISTINCT player_id)>1`;
-  const windows = new Map(shared.map((row) => [row.match_id, new Set(row.players)]));
+    ) SELECT match_id,jsonb_object_agg(slot,player_id) AS players FROM recent GROUP BY match_id HAVING count(DISTINCT player_id)>1`;
+  const windows = new Map(shared.map((row) => [row.match_id, row.players]));
   const matches = await tx.match.findMany({
     where: { ownerId, id: { in: [...windows.keys()] } },
     select: {
@@ -58,7 +59,7 @@ async function sharedGames(
       externalMatchId: true,
       winningSide: true,
       durationSeconds: true,
-      participants: { select: { playerId: true, participantSlot: true, role: true, side: true } },
+      participants: { select: { participantSlot: true, role: true, side: true } },
       timeline: { select: { status: true, payload: true } },
     },
   });
@@ -82,7 +83,7 @@ async function sharedGames(
       credits,
       slots: m.participants.map((p) => ({
         slot: p.participantSlot,
-        id: p.playerId && windows.get(m.id)?.has(p.playerId) ? p.playerId : null,
+        id: windows.get(m.id)?.[p.participantSlot] ?? null,
         role: p.role,
         side: p.side,
       })),
