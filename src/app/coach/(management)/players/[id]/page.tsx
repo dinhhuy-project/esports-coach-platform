@@ -24,7 +24,7 @@ export default async function PlayerPage({ params }: PageProps<"/coach/players/[
         {player.rosters.map((entry) => <div className="item" key={entry.team.id}>
           <div className="row"><Link href={"/coach/teams/" + entry.team.id}>{entry.team.name}</Link>
             <span>{entry.team.kind === "HOME" ? "Đội nhà" : "Đối thủ"}</span></div>
-          <p>Vai trò chính · {entry.primaryRole}</p>
+          <p>Vai trò chính · {entry.primaryRole ?? "Chưa rõ vai trò"}</p>
           <p className="flex-role">Vai trò phụ · {entry.eligibleRoles.filter((r) => r !== entry.primaryRole).join(", ") || "Chưa khai báo"}</p>
         </div>)}
       </section>
@@ -34,7 +34,7 @@ export default async function PlayerPage({ params }: PageProps<"/coach/players/[
           rank ? "Chưa có hạng Solo/Duo." : "Chưa đồng bộ hạng."}</p>
         {rank && <p className="muted">{rank.platform} · {rank.fetchedAt} (UTC)</p>}
       </section>
-      <SyncPanel playerId={id} latest={latest} />
+      <SyncPanel playerId={id} latest={latest} opponent={player.rosters.some((r) => r.team.kind === "OPPONENT")} />
       <section className="panel"><h2>Trận Solo/Duo đã nhập gần nhất</h2>
         {!history.matches.length && <p>Chưa có trận đã đồng bộ.</p>}
         {history.matches.map(({ match, champion, role }) => <div className="item" key={match.externalMatchId}>

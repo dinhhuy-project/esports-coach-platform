@@ -41,6 +41,7 @@ export const timelinePayload = z.object({
             type: z.string(),
             timestamp: count,
             killerId: rawCounter,
+            victimId: rawCounter,
             assistingParticipantIds: z.array(count).optional(),
             teamId: rawCounter,
           }),

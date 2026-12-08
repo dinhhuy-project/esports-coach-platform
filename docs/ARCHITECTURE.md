@@ -166,3 +166,14 @@ Mở **Đội nhà → Phối hợp và đội hình**. Ma trận ra quyết đ�
 Bảng `player_synergies` giữ lần tính gần nhất theo cặp/vai trò/nguồn khi sinh đội hình, kể cả bộ lọc patch và mốc thời gian trong bằng chứng. Ma trận mới đọc dữ liệu hiện hành. Bản sinh lưu bộ bằng chứng riêng để khi mở lại không phụ thuộc vào cache cặp. `matchup_preparations`, `lineup_options` và `lineup_members` dùng FK ghép theo owner. Khóa chọn phương án gồm cả ID chuẩn bị. Mỗi phương án có player ID phân biệt, mỗi vai trò tối đa một người, đúng một ghế dự bị khi chốt. JSONB được kiểm tra bằng Zod. Bản xác nhận không phụ thuộc vào tên, roster hoặc hồ sơ M04 được cập nhật về sau.
 
 S (phối hợp) lấy trung bình có trọng số mười cặp trong chính phương án đang xét. V (kiểm soát bản đồ) lấy trung bình tầm nhìn và mục tiêu của từng vai trò có đủ cả hai thành phần. Điểm cuối trận được hiển thị riêng. Bảng so sánh lấy phương án đối chiếu do HLV chọn, mặc định là phương án đầu của mục tiêu cân bằng. Chênh lệch bằng điểm đang xem trừ điểm đối chiếu, trả null khi thiếu một vế. Chi tiết về mẫu, thứ tự xếp và ngưỡng thử nghiệm nằm trong [D35–D38](DECISIONS.md#m05--08-12-2026).
+
+## Hợp đồng M06
+
+| API dưới `/api/v1` | Hành vi |
+|---|---|
+| POST `/opponents/:id/scout` | Nhận `{source?, patch?, limit?}`. Mặc định RIOT, mọi patch, 50 trận. Limit từ 30 đến 50. Trả 201 cùng `{id,evidence}` cho một phiên bản mới. Chỉ nhận đội OPPONENT của HLV. |
+| GET `/opponents/:id/scout?report=<uuid>` | Đọc đúng phiên bản thuộc đối thủ và HLV. Trả 404 khi ID lồng không khớp. |
+| POST `/preparations/:id/scouting` | Nhận `{reportId}`. FK kiểm tra đồng thời báo cáo, đối thủ và owner. Chốt cùng báo cáo là idempotent. Báo cáo khác sau khi đã chốt trả 409. GET hồ sơ chuẩn bị M05 trả thêm `scoutingId`. |
+| POST `/sync/jobs` | Chấp nhận thêm `queueId` bằng 420 hoặc 440, mặc định 420. Chỉ cho phép tạo job 440 cho cầu thủ đối thủ đang hoạt động. Queue được lưu trong checkpoint và kiểm tra lại khi nhập chi tiết từng trận. Một job còn hoạt động ở queue khác trả 409. |
+
+Nguồn, cửa sổ và mẫu số gắn với mỗi báo cáo. Bằng chứng Solo/Duo được nhóm theo cầu thủ và vai trò trong trận. Bằng chứng Flex được nhóm theo cùng năm người trong một trận đã xác minh. Nếu roster đối thủ chưa biết vai trò, API roster nhận `primaryRole: null` và `eligibleRoles: []`. Đội HOME vẫn cần vai trò chính. [Quy tắc và giới hạn mẫu](DECISIONS.md#m06--08-12-2026)

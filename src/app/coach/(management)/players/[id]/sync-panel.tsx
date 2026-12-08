@@ -7,8 +7,9 @@ import type { JobView } from "@/modules/sync/service";
 const labels = { PENDING: "Chờ chạy lô tiếp", RUNNING: "Đang xử lý", PAUSED: "Tạm dừng",
   PARTIAL: "Hoàn tất một phần", COMPLETED: "Hoàn tất", FAILED: "Đồng bộ thất bại" };
 
-export function SyncPanel({ playerId, latest: saved }: { playerId: string; latest: JobView | null }) {
+export function SyncPanel({ playerId, latest: saved, opponent }: { playerId: string; latest: JobView | null; opponent?: boolean }) {
   const router = useRouter();
+  const [queueId, setQueue] = useState(420);
   const [count, setCount] = useState(50);
   const [busy, setBusy] = useState(false);
   const [observed, setObserved] = useState<JobView | null>(null);
@@ -24,7 +25,7 @@ export function SyncPanel({ playerId, latest: saved }: { playerId: string; lates
     setBusy(true);
     setError("");
     let route = action === "start" ? "/api/v1/sync/jobs" : "/api/v1/sync/jobs/" + latest!.id + "/" + action;
-    let body = JSON.stringify(action === "start" ? { playerId, count } : {});
+    let body = JSON.stringify(action === "start" ? { playerId, count, queueId } : {});
     try {
       // Each POST commits one bounded batch. Navigation stops dispatching the next one.
       for (let batch = 0; batch <= 50; batch++) {
@@ -47,7 +48,7 @@ export function SyncPanel({ playerId, latest: saved }: { playerId: string; lates
     }
   }
   return <section className="panel stack"><h2>Đồng bộ Riot</h2>
-    {latest && <div aria-live="polite"><strong>{labels[latest.status]}</strong>
+    {latest && <div aria-live="polite"><strong>{labels[latest.status]}</strong> · Queue {latest.queueId}
       <p>Đã xử lý {latest.processed} / {latest.total ?? "chưa lấy danh sách"} trận · Đã lưu {latest.stored}</p>
       {(latest.skipped > 0 || latest.missingDetails > 0 || latest.missingTimelines > 0) &&
         <p>Bỏ qua {latest.skipped} · Thiếu chi tiết {latest.missingDetails} · Thiếu timeline {latest.missingTimelines}</p>}
@@ -55,7 +56,7 @@ export function SyncPanel({ playerId, latest: saved }: { playerId: string; lates
       {latest.retryAt && <p>Có thể thử lại từ {latest.retryAt} (UTC).</p>}
       {latest.status === "RUNNING" && latest.leaseUntil && <p>Có thể tiếp tục lô bị gián đoạn từ {latest.leaseUntil} (UTC).</p>}
     </div>}
-    {!running && <><label>Số trận Solo/Duo gần nhất<select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+    {!running && <>{opponent && <label>Hàng chờ<select value={queueId} onChange={(e) => setQueue(Number(e.target.value))}><option value={420}>Solo/Duo · Cá nhân</option><option value={440}>Flex · Tìm trận của đội</option></select></label>}<label>{queueId === 420 ? "Số trận Solo/Duo gần nhất" : "Số trận Flex gần nhất"}<select value={count} onChange={(e) => setCount(Number(e.target.value))}>
       {[30, 40, 50].map((n) => <option key={n}>{n}</option>)}</select></label>
       <button disabled={busy} onClick={() => submit("start")}>Đồng bộ lịch sử Riot</button></>}
     {running && <button disabled={busy} onClick={() => submit("run")}>Chạy lô tiếp theo</button>}

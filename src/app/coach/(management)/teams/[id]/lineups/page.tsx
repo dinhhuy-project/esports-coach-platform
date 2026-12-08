@@ -36,6 +36,9 @@ export default async function Lineups({ params, searchParams }: PageProps<"/coac
         <Link href={"/coach/teams/" + id}>← {team.name}</Link>
         <h1>Phối hợp và đội hình</h1>
       </header>
+      {prep?.opponentId && <Link href={"/coach/teams/" + prep.opponentId + "/scouting?prep=" + prep.id + (prep.scoutingId ? "&report=" + prep.scoutingId : "")}>
+        {prep.scoutingId ? "Mở báo cáo đối thủ đã chốt" : "Chọn báo cáo đối thủ cho hồ sơ"}
+      </Link>}
       {!prep?.confirmation && (
         <form method="get" className="panel slots">
           {prep && <input type="hidden" name="prep" value={prep.id} />}

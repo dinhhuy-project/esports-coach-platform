@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api";
 import { decisionsSchema, overrideInput } from "./contracts";
 
 const pageSize = 5;
-async function loadGames(
+export async function loadGames(
   tx: Prisma.TransactionClient,
   ownerId: string,
   playerId: string,

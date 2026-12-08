@@ -82,15 +82,16 @@ export function PlayerForm({ player }: { player?: PlayerData }) {
   </MutationForm>;
 }
 
-function RoleFields({ initial }: { initial?: RoleSelection }) {
+function RoleFields({ initial, opponent }: { initial?: RoleSelection; opponent?: boolean }) {
   const primaryId = useId();
-  const [primary, setPrimary] = useState(initial?.primaryRole ?? "TOP");
+  const [primary, setPrimary] = useState<string>(initial?.primaryRole ?? (opponent ? "" : "TOP"));
   return <>
     <div><label htmlFor={primaryId}>Vai trò chính</label><select id={primaryId} name="primaryRole" value={primary}
-      onChange={(e) => setPrimary(e.target.value as RoleSelection["primaryRole"])}>
+      onChange={(e) => setPrimary(e.target.value)}>
+      {opponent && <option value="">Chưa rõ vai trò</option>}
       {roles.map((r) => <option key={r}>{r}</option>)}
     </select></div>
-    <fieldset><legend>Vai trò phụ</legend><div className="choices">
+    <fieldset disabled={!primary}><legend>Vai trò phụ</legend><div className="choices">
       {roles.filter((r) => r !== primary).map((r) => <label key={r}>
         <input type="checkbox" name="secondary" value={r} defaultChecked={initial?.eligibleRoles.includes(r)} />{r}
       </label>)}
@@ -98,10 +99,10 @@ function RoleFields({ initial }: { initial?: RoleSelection }) {
   </>;
 }
 const roleValues = (f: FormData) => ({
-  primaryRole: value(f, "primaryRole"), eligibleRoles: [value(f, "primaryRole"), ...f.getAll("secondary").map(String)],
+  primaryRole: value(f, "primaryRole") || null, eligibleRoles: value(f, "primaryRole") ? [value(f, "primaryRole"), ...f.getAll("secondary").map(String)] : [],
 });
 
-export function AddMemberForm({ teamId, available }: { teamId: string; available: PlayerData[] }) {
+export function AddMemberForm({ teamId, available, opponent }: { teamId: string; available: PlayerData[]; opponent?: boolean }) {
   const sourceId = useId();
   const playerId = useId();
   const [choice, setSource] = useState(available.length ? "existing" : "new");
@@ -115,14 +116,14 @@ export function AddMemberForm({ teamId, available }: { teamId: string; available
       <option value="" disabled>Chọn cầu thủ</option>
       {available.map((p) => <option key={p.id} value={p.id}>{p.displayName} · {p.gameName}#{p.tagLine}</option>)}
     </select></div>}
-    <RoleFields />
+    <RoleFields opponent={opponent} />
   </MutationForm>;
 }
 
-export function MemberActions({ url, membershipId, initial }: { url: string; membershipId: string; initial: RoleSelection }) {
+export function MemberActions({ url, membershipId, initial, opponent }: { url: string; membershipId: string; initial: RoleSelection; opponent?: boolean }) {
   return <details><summary>Quản lý vai trò</summary>
     <MutationForm url={url} method="PATCH" label="Lưu vai trò" payload={(f) => ({ membershipId, ...roleValues(f) })}>
-      <RoleFields initial={initial} />
+      <RoleFields initial={initial} opponent={opponent} />
     </MutationForm>
     <MutationForm url={url} method="DELETE" label="Rút khỏi đội" payload={() => ({ membershipId })} />
   </details>;

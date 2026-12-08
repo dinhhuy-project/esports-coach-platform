@@ -6,10 +6,12 @@ export async function removeLineupFixtures(db: PrismaClient, owners: string[]) {
     await tx.$executeRaw`SET CONSTRAINTS "matchup_preparations_selected_id_id_owner_id_fkey" DEFERRED`;
     await tx.lineupOption.deleteMany({ where });
     await tx.matchupPreparation.deleteMany({ where });
+    await tx.scoutingReport.deleteMany({ where });
     await tx.matchTimeline.deleteMany({ where: { match: where } });
     await tx.matchParticipant.deleteMany({ where });
     await tx.match.deleteMany({ where });
     await tx.teamRoster.deleteMany({ where });
+    await tx.syncJob.deleteMany({ where });
     await tx.player.deleteMany({ where });
     await tx.team.deleteMany({ where });
     await tx.user.deleteMany({ where: { id: { in: owners } } });

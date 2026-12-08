@@ -9,7 +9,7 @@ import { AddMemberForm, DeleteForm, MemberActions, TeamForm } from "../../forms"
 const formatDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
 function Positions({ primaryRole, eligibleRoles }: RoleSelection) {
   const secondary = eligibleRoles.filter((role) => role !== primaryRole);
-  return <span>{primaryRole}{secondary.length > 0 && <span className="flex-role"> · Flex {secondary.join(", ")}</span>}</span>;
+  return <span>{primaryRole ?? "Chưa rõ vai trò"}{secondary.length > 0 && <span className="flex-role"> · Flex {secondary.join(", ")}</span>}</span>;
 }
 
 export default async function TeamPage({ params, searchParams }: PageProps<"/coach/teams/[id]">) {
@@ -29,6 +29,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/coa
     <header>
       <p className={"team-type" + (home ? "" : " opponent")}>{home ? "Đội nhà" : "Đối thủ"} · {team.region}</p>
       <h1>{team.name}</h1>
+      {!home && <Link href={"/coach/teams/" + id + "/scouting"}>Báo cáo đối thủ</Link>}
       {home && <Link href={"/coach/teams/" + id + "/lineups"}>Phối hợp và đội hình</Link>}
       <p className="metric">{activeCount}{home && " / " + homeCapacity} cầu thủ</p>
       {home && <><div className="meter" aria-hidden="true">{Array.from({ length: homeCapacity }, (_, i) =>
@@ -43,7 +44,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/coa
         {active.map((member) => <article className="item" key={member.id}>
           <div className="row"><Link href={"/coach/players/" + member.player.id}>{member.player.displayName}</Link><Positions {...member} /></div>
           <p className="muted">{member.player.gameName}#{member.player.tagLine} · {member.player.platform}</p>
-          <MemberActions membershipId={member.id} url={path + "/roster/" + member.player.id} initial={{ primaryRole: member.primaryRole, eligibleRoles: member.eligibleRoles }} />
+          <MemberActions opponent={!home} membershipId={member.id} url={path + "/roster/" + member.player.id} initial={{ primaryRole: member.primaryRole, eligibleRoles: member.eligibleRoles }} />
         </article>)}
       </section>
       <section className="panel"><h2>Lịch sử thành viên</h2>
@@ -57,7 +58,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/coa
       </section>
     </div><div className="stack">
       {canAdd && <section className="panel"><h2>Thêm thành viên</h2>
-        <AddMemberForm teamId={id} available={players.filter((p) => !activeIds.has(p.id))} />
+        <AddMemberForm opponent={!home} teamId={id} available={players.filter((p) => !activeIds.has(p.id))} />
       </section>}
       <section className="panel stack">
         <details><summary>Sửa thông tin đội</summary><TeamForm team={team} /></details>

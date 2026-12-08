@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { RateGate } from "./rate";
-import { accountSchema, catalogVersion, idsSchema, matchSchema, ranksSchema, routing, soloQueue, SyncFault, timelineSchema } from "./contracts";
+import { accountSchema, catalogVersion, idsSchema, matchSchema, ranksSchema, routing, soloQueue, type HistoryQueue, SyncFault, timelineSchema } from "./contracts";
 
 const champions = z.object({ version: catalogVersion, data: z.record(z.string(), z.object({
   key: z.string().regex(/^[1-9]\d{0,5}$/), id: z.string().min(1), name: z.string().min(1),
@@ -51,8 +51,8 @@ export class RiotClient {
   private matches(platform: string) {
     return "https://" + routing(platform).match + ".api.riotgames.com/lol/match/v5/matches/";
   }
-  ids(platform: string, puuid: string, count: number) {
-    return this.read(this.matches(platform) + "by-puuid/" + enc(puuid) + "/ids?queue=" + soloQueue + "&start=0&count=" + count, idsSchema, "match:ids");
+  ids(platform: string, puuid: string, count: number, queue: HistoryQueue = soloQueue) {
+    return this.read(this.matches(platform) + "by-puuid/" + enc(puuid) + "/ids?queue=" + queue + "&start=0&count=" + count, idsSchema, "match:ids");
   }
   match(platform: string, id: string) {
     return this.read(this.matches(platform) + enc(id), matchSchema, "match:detail");

@@ -103,7 +103,7 @@ export async function loadContext(
     id: r.playerId,
     membershipId: r.id,
     name: r.player.displayName,
-    primaryRole: r.primaryRole,
+    primaryRole: r.primaryRole!, // Enforced for HOME by roster_valid_roles.
     eligibleRoles: r.eligibleRoles,
     profiles: {},
   }));

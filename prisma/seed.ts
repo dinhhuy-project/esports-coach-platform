@@ -4,6 +4,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { testDatabaseUrl } from "../tests/database";
 import { seedDemo } from "./demo";
 import { seedAnalyticsDemo } from "./analytics-demo";
+import { seedScoutingDemo } from "./scouting-demo";
 import { seedLineupDemo } from "./lineup-demo";
 
 async function main() {
@@ -14,6 +15,7 @@ async function main() {
     const { coachId, teamId } = await seedDemo(db, process.env.DEMO_EMAIL, process.env.DEMO_PASSWORD);
     if (process.argv.includes("--analytics")) await seedAnalyticsDemo(db,coachId);
     if (process.argv.includes("--lineups")) await seedLineupDemo(db,coachId,teamId);
+    if (process.argv.includes("--scouting")) await seedScoutingDemo(db,coachId);
     console.info("Tài khoản và đội nhà DEMO đã sẵn sàng.");
   } finally {
     await db.$disconnect();

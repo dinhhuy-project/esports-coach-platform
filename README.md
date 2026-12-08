@@ -91,3 +91,11 @@ Mở **Đội nhà → Phối hợp và đội hình**. Chọn nguồn và patch
 | Vitest / Vite / Playwright | 5.1.2 / 7.3.8 / 1.65.2 |
 
 Các phiên bản npm trực tiếp nằm trong `package.json`. Dùng `npm ci` để cài đúng cây phụ thuộc trong `package-lock.json`. Xem [tiến độ](PROGRESS.md), [quyết định kỹ thuật](docs/DECISIONS.md) và [đặc tả V1.1](docs/PROJECT_SPEC.md).
+
+## Báo cáo đối thủ
+
+Mở **Danh sách đội → đội đối thủ**, thêm cầu thủ bằng Riot ID đã biết. Có thể chọn **Chưa rõ vai trò**. Trong hồ sơ cầu thủ, đồng bộ **Solo/Duo** để xem xu hướng cá nhân hoặc **Flex** để tìm trận cả đội chơi cùng bên. Mở **Báo cáo đối thủ**, chọn nguồn, patch và số trận rồi bấm **Tạo báo cáo**. Mở tên tướng hoặc mục bằng chứng để xem các trận và mẫu số.
+
+Để lưu bản đang xem, chọn một hồ sơ chuẩn bị có đúng đối thủ rồi bấm **Chốt bản đang xem**. Có thể tạo hồ sơ chuẩn bị từ **Đội nhà → Phối hợp và đội hình**. Khi mở lại hồ sơ đó, liên kết **Mở báo cáo đối thủ đã chốt** dẫn về đúng phiên bản.
+
+Trên DB test đã migrate và được cấu hình tài khoản DEMO, chạy `npx prisma db seed --config prisma.test.config.ts -- --scouting`. Mở **Sông Hồng · DEMO M06**, chọn nguồn **DEMO**. Bộ mẫu có năm cầu thủ, 16 trận cá nhân và ba trận Flex, trong đó hai trận đủ năm người cùng bên.

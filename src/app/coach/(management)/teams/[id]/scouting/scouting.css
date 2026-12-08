@@ -1,0 +1,23 @@
+.scouting .filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.scouting section,
+.scouting article,
+.scouting .filters > * {
+  min-width: 0;
+}
+.scouting details summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.scouting p {
+  font-variant-numeric: tabular-nums;
+}
+.scouting .item h4 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: #fbb5bc;
+}

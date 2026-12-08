@@ -49,6 +49,7 @@ export async function readRoster(ownerId: string, teamId: string, historyPage = 
 export function addMember(ownerId: string, teamId: string, input: z.infer<typeof memberInput>) {
   return getDb().$transaction(async (tx) => {
     const team = await lockTeam(tx, ownerId, teamId);
+    if (team.kind === "HOME" && !input.primaryRole) throw new ApiError(422, "ROLE_REQUIRED", "Đội nhà cần vai trò chính.");
     // Protect the player from concurrent deletion until the membership FK is written.
     let playerId: string;
     if ("playerId" in input) {
@@ -81,7 +82,8 @@ export function addMember(ownerId: string, teamId: string, input: z.infer<typeof
 
 export function changeMember(ownerId: string, teamId: string, playerId: string, membershipId: string, roles?: RoleSelection) {
   return getDb().$transaction(async (tx) => {
-    await lockTeam(tx, ownerId, teamId);
+    const team = await lockTeam(tx, ownerId, teamId);
+    if (team.kind === "HOME" && roles && !roles.primaryRole) throw new ApiError(422, "ROLE_REQUIRED", "Đội nhà cần vai trò chính.");
     const where = { ownerId, teamId, playerId, activeTo: null };
     const current = await tx.teamRoster.findFirst({ where, select: { ...membershipFields, homeSlot: true, teamKind: true } });
     if (!current) throw new ApiError(404, "MEMBER_NOT_FOUND", "Không tìm thấy cầu thủ đang hoạt động trong đội.");

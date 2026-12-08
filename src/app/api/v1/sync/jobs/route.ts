@@ -9,6 +9,6 @@ export function POST(request: NextRequest) {
   return api(async () => {
     const coach = await requireCoach(request);
     const input = await readMutation(request, createInput);
-    return json({ job: await new SyncService(getDb()).create(coach.id, input.playerId, input.count) }, 200);
+    return json({ job: await new SyncService(getDb()).create(coach.id, input.playerId, input.count, input.queueId) }, 200);
   });
 }

@@ -14,10 +14,10 @@ export const playerInput = z.strictObject({
   puuid: text(128).nullable().optional(),
 });
 export const playerPatch = playerInput.partial().refine(nonempty);
-const roleFields = { primaryRole: z.enum(Role), eligibleRoles: z.array(z.enum(Role)).min(1).max(roles.length) };
-export type RoleSelection = { primaryRole: Role; eligibleRoles: Role[] };
+const roleFields = { primaryRole: z.enum(Role).nullable(), eligibleRoles: z.array(z.enum(Role)).max(roles.length) };
+export type RoleSelection = { primaryRole: Role | null; eligibleRoles: Role[] };
 const validRoles = ({ primaryRole, eligibleRoles }: RoleSelection) =>
-  eligibleRoles.includes(primaryRole) && new Set(eligibleRoles).size === eligibleRoles.length;
+  primaryRole === null ? eligibleRoles.length === 0 : eligibleRoles.includes(primaryRole) && new Set(eligibleRoles).size === eligibleRoles.length;
 
 export const roleInput = z.strictObject(roleFields).refine(validRoles);
 export const editMemberInput = z.strictObject({ membershipId: z.uuid(), ...roleFields }).refine(validRoles);

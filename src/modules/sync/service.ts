@@ -18,7 +18,7 @@ const lostLease = () => new ApiError(409, "LEASE_LOST", "Lô này đã hết lư
 function progress(job: SyncJob) {
   const parsed = checkpointSchema.safeParse(job.checkpoint);
   const cp = parsed.success ? parsed.data : null;
-  return { id: job.id, playerId: job.playerId, status: job.status, requestedCount: job.requestedCount, queueId: soloQueue,
+  return { id: job.id, playerId: job.playerId, status: job.status, requestedCount: job.requestedCount, queueId: cp?.queueId ?? soloQueue,
     total: cp?.ids?.length ?? null, processed: cp?.index ?? 0, stored: cp?.stored ?? 0, skipped: cp?.skipped ?? 0,
     missingDetails: cp?.missingDetails ?? 0, missingTimelines: cp?.missingTimelines ?? 0, attempts: job.attempts,
     retryAt: job.retryAt?.toISOString() ?? null, leaseUntil: job.leaseUntil?.toISOString() ?? null,
@@ -32,7 +32,7 @@ export class SyncService {
     this.source = source ?? new RiotClient(databaseRateGate(db));
   }
 
-  async create(ownerId: string, playerId: string, count: number) {
+  async create(ownerId: string, playerId: string, count: number, queueId: Checkpoint["queueId"] = soloQueue) {
     if (!Number.isInteger(count) || count < 1 || count > 50) throw new ApiError(422, "INVALID_COUNT", "Số trận chưa hợp lệ.");
     return this.db.$transaction(async (tx) => {
       const [player] = await tx.$queryRaw<Checkpoint["identity"][]>`
@@ -42,7 +42,9 @@ export class SyncService {
       if (!player) throw new ApiError(404, "PLAYER_NOT_FOUND", "Không tìm thấy cầu thủ.");
       try { routing(player.platform); } catch { throw new ApiError(422, "UNSUPPORTED_PLATFORM", "Máy chủ này chưa được hỗ trợ."); }
       const active = await tx.syncJob.findFirst({ where: { ownerId, playerId, status: { in: [...liveStatuses] } }, orderBy: { createdAt: "desc" } });
-      return progress(active ?? await tx.syncJob.create({ data: { ownerId, playerId, requestedCount: count, checkpoint: initialCheckpoint(player) } }));
+      if (active && progress(active).queueId !== queueId) throw new ApiError(409, "ACTIVE_JOB", "Cần hoàn tất lần đồng bộ hàng chờ hiện tại.");
+      if (queueId === 440 && !await tx.teamRoster.count({ where: { playerId, ownerId, teamKind: "OPPONENT", activeTo: null } })) throw new ApiError(422, "OPPONENT_REQUIRED", "Thu thập mẫu Flex cần cầu thủ thuộc đối thủ.");
+      return progress(active ?? await tx.syncJob.create({ data: { ownerId, playerId, requestedCount: count, checkpoint: initialCheckpoint(player, queueId) } }));
     });
   }
 
@@ -129,7 +131,7 @@ export class SyncService {
         await save();
       }
       if (!cp.ids) {
-        cp.ids = [...new Set(await this.source.ids(target.platform, puuid, job.requestedCount))].slice(0, job.requestedCount);
+        cp.ids = [...new Set(await this.source.ids(target.platform, puuid, job.requestedCount, cp.queueId))].slice(0, job.requestedCount);
         await save();
       }
       const end = Math.min(cp.index + batchSize, cp.ids.length);
@@ -143,7 +145,7 @@ export class SyncService {
           await save();
           continue;
         }
-        const match = normalizeMatch(raw, matchId, puuid);
+        const match = normalizeMatch(raw, matchId, puuid, cp.queueId);
         if (!match) { cp.skipped++; cp.index++; await save(); continue; }
         let timeline = null;
         try { timeline = normalizeTimeline(await this.source.timeline(target.platform, matchId), match); }

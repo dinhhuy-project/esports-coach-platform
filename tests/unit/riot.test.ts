@@ -17,6 +17,9 @@ it("routes known VN accounts, ranks and matches independently; encodes Riot IDs"
     "https://vn2.api.riotgames.com/lol/league/v4/entries/by-puuid/ok",
     "https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=420&start=0&count=30",
   ]);
+  fetcher.mockResolvedValueOnce(Response.json([]));
+  await client.ids("VN2","ok",30,440);
+  expect(fetcher.mock.calls.at(-1)?.[0]).toBe("https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=440&start=0&count=30");
   expect(() => routing("UNKNOWN")).toThrow("UNSUPPORTED_PLATFORM");
 });
 

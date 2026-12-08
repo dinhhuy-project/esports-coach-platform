@@ -10,7 +10,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M03 | VERIFIED | 25/25 unit, 18/18 integration, 10/10 E2E Chromium. Smoke Riot VN thật trên 3 tài khoản, 2 lượt mỗi tài khoản, 6 trận duy nhất, 60 participant và đủ 6 timeline. Catalog vi_VN có 173 tướng. |
 | M04 | VERIFIED | 34/34 unit, 21/21 integration, 11/11 E2E Chromium. Hồ sơ Flex tách vai trò và nguồn, lưu bằng chứng, giữ nhãn HLV sau khi tính lại. Migration mới và nâng từ M03 đã chạy trên PostgreSQL test. |
 | M05 | VERIFIED | 40/40 unit, 24/24 integration, 12/12 E2E Chromium. Kiểm tra 15 cặp, tối đa 720 đội hình, khóa vị trí, quyền của hai HLV, xác nhận đồng thời và đọc lại bản đã chốt. [Nhật ký nghiệm thu](#m05--08-12-2026) |
-| M06 | NOT_STARTED | — |
+| M06 | VERIFIED | 44/44 unit, 27/27 integration, 13/13 E2E Chromium. Mẫu cá nhân Solo/Duo và mẫu đội Flex được kiểm tra riêng. Đã xác minh quyền HLV và bản báo cáo đã chốt trên PostgreSQL test. [Nhật ký nghiệm thu](#m06--08-12-2026) |
 | M07 | NOT_STARTED | — |
 | M08 | NOT_STARTED | — |
 | M09 | NOT_STARTED | — |
@@ -18,7 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M06 — Opponent scouting](plans/M06.md) là mốc kế tiếp trong lộ trình, trạng thái `NOT_STARTED`. Phiên triển khai kết thúc tại M05.
+[M07 — Four-layer Tactical Engine](plans/M07.md) là mốc kế tiếp trong lộ trình, trạng thái `NOT_STARTED`. Phiên triển khai kết thúc tại M06.
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -195,3 +195,28 @@ M04 đã được nghiệm thu ở commit `e9e21f9`. Trước khi thêm M05, `np
 Ca kiểm tra sinh đồng thời ban đầu phát hiện lỗi tuần tự hóa PostgreSQL `40001` qua Prisma `P2010`. Dịch vụ đã xử lý lỗi này thành HTTP 409 để HLV tải lại đúng phiên bản. Lượt tích hợp đầy đủ sau sửa đã đạt. Việc xem ảnh phát hiện cột tên trong ma trận bị ép xuống từng ký tự, dẫn đến chỉnh giao diện và chạy riêng lại ca M05 trên bản build mới.
 
 Điểm và độ tin cậy dùng bộ quy tắc thử nghiệm `lineup-1.1.0`. Các kiểm tra M05 dùng dữ liệu kiểm thử có nguồn rõ ràng. Smoke Riot trực tuyến và CI trên GitHub chưa chạy cho M05. Migration và seed kiểm thử chỉ chạy trong PostgreSQL test.
+
+### M06 · 08-12-2026
+
+Bắt đầu từ cây Git sạch ở `265a389` (M05). M04 và M05 đã nghiệm thu. Trước thay đổi, `npm run test:integration` đạt 24/24 trên PostgreSQL test 16.16, cổng 55433. Môi trường dùng Node 22.23.5 và npm 10.9.9.
+
+| Hạng mục | Kết quả |
+|---|---|
+| M06.1 · Roster và lịch sử | Tái sử dụng quản lý đội, cầu thủ, Riot ID và job M03. Đối thủ có thể chưa rõ vai trò. Đội nhà vẫn cần vai trò chính. Job mặc định lấy Solo/Duo, cho phép yêu cầu Flex với cầu thủ đối thủ, ghi queue vào checkpoint và kiểm tra queue của từng trận. |
+| M06.2 · Xu hướng cá nhân | `src/config/scouting.ts`, `src/engines/scouting/report.ts` và bộ tính M04. Báo cáo theo vai trò quan sát được, có điểm đe dọa, bằng chứng chuyên tướng, số trận tử vong trước phút 15, chênh vàng phút 15, điểm theo pha và tỷ trọng tài nguyên. Trường hợp thiếu mẫu hiển thị cùng mẫu số thực tế. |
+| M06.3 · Bằng chứng cấp đội và bản đã chốt | `src/modules/scouting/service.ts`, migration `20261208010000_opponent_scouting` và API. Chỉ dùng trận Flex có năm người trong roster hiện tại cùng bên. Lưu bộ lọc, thời gian, quy tắc và bằng chứng của bản HLV đang xem. Chốt một lần theo đúng đối thủ và chủ sở hữu. |
+| M06.4 · Giao diện và DEMO | Từ **Danh sách đội → đội đối thủ → Báo cáo đối thủ**, HLV mở bằng chứng từng trận rồi chốt vào hồ sơ chuẩn bị M05. Hồ sơ mở lại đúng phiên bản dù đã có báo cáo mới. [Cách dùng và seed DEMO](README.md#báo-cáo-đối-thủ) · [Hợp đồng API](docs/ARCHITECTURE.md#hợp-đồng-m06) · [Quyết định D39–D42](docs/DECISIONS.md#m06--08-12-2026) |
+
+| Lệnh hoặc phép kiểm tra thực tế | Bằng chứng |
+|---|---|
+| `npm test` | 44/44 đạt. Bốn ca riêng của M06 kiểm tra ngưỡng chuyên tướng, điểm đe dọa, mốc 15:00, nhiều lần chết trong cùng trận, thiếu frame hoặc victim, pha, vàng, tài nguyên, vai trò chưa biết và tách queue/nguồn. |
+| `npm run test:integration` | 27/27 đạt. Trong DEMO, 16 trận cá nhân cho 8/15 trận chết sớm có timeline dùng được. Trong ba trận Flex, chỉ hai trận đủ năm người cùng bên. Kiểm tra owner, FK sai đối thủ, tranh chấp khi chốt và giữ nguyên bằng chứng sau đổi tên, tính lại hồ sơ. Adapter Riot fixture kiểm tra job Flex tiếp tục qua hai lô, bỏ ID trùng, loại trận queue khác và loại trận có người bên đối diện. |
+| `npm run test:integration -- tests/integration/scouting.test.ts` | Sau khi đổi phép tra cầu thủ trong test sang ID, chạy riêng lại đạt 3/3. |
+| `npm run db:generate`, `npx prisma validate --config prisma.test.config.ts`, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma.test.config.ts --exit-code` | Sinh client thành công. Schema hợp lệ, diff trên DB test báo “No difference detected”. |
+| `prisma migrate deploy`, `prisma migrate status`, `prisma db seed -- --scouting` | DB tạm mới chạy đủ sáu migration. Seed hai lần vẫn có 1 HLV, 5 cầu thủ, 19 trận và 190 participant. DB tạm khác được tạo từ năm migration M05 rồi nạp một đội hình đã xác nhận. Sau nâng M06, ID phương án, JSON xác nhận, JSON ngữ cảnh, sáu vai trò roster và sáu thành viên đội hình đều được bảo toàn. Các DB tạm đã được dọn. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | ESLint đạt với ngưỡng 0 cảnh báo, TypeScript strict và production build đều exit 0. Đã kiểm tra lại typecheck sau lần chỉnh test cuối. |
+| `npm run test:e2e` | 13/13 đạt trên Chromium với production build. Ca M06 kiểm tra HTTP 401/404/422, mở số liệu và bằng chứng tướng, xem năm tài khoản trong trận, chốt, tạo báo cáo mới rồi tải lại đúng bản cũ. Đã xem ảnh 1280 × 840 và 390 × 844. Ca mobile kiểm tra trang không tràn ngang. |
+
+Các lượt kiểm tra ban đầu phát hiện fixture chọn sai vị trí của đối thủ TOP, locator trùng với option ẩn và thao tác reload xảy ra trước khi điều hướng xong. Đã sửa dữ liệu kiểm thử, giới hạn locator theo cầu thủ và chờ URL đúng trước khi reload. Lượt E2E chạy sáu worker cũng gặp HTTP 429 do máy chủ giới hạn bốn phép kiểm tra mật khẩu đồng thời. Playwright hiện chạy tối đa bốn worker. Lượt đầy đủ sau sửa đạt 13/13, gồm cả ca kiểm tra rate limit. Hai lỗi tham số SQL trong công cụ tạo dữ liệu nâng cấp tạm đã được sửa trước khi xác minh lại migration M05 → M06.
+
+Các tiêu chí trong kế hoạch M06 đã được xác minh cục bộ. Luồng Flex được kiểm tra bằng adapter giả lập và DEMO. Chưa chạy smoke Flex với Riot thật hoặc CI trên GitHub cho M06. Migration và seed nghiệm thu chỉ chạy trên PostgreSQL test.

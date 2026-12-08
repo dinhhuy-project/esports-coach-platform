@@ -6,6 +6,7 @@ export class SyncFault extends Error {
 }
 
 export const soloQueue = 420;
+export type HistoryQueue = 420 | 440;
 export const identifier = z.string().min(1).max(160);
 export const matchId = z.string().regex(/^[A-Z0-9]{2,6}_\d+$/);
 export const catalogVersion = z.string().regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}$/);
@@ -46,13 +47,13 @@ export function canonicalRole(value?: string | null): Role | null {
   }
 }
 
-export function normalizeMatch(raw: z.infer<typeof matchSchema>, expectedId: string, puuid: string) {
+export function normalizeMatch(raw: z.infer<typeof matchSchema>, expectedId: string, puuid: string, queue: HistoryQueue = soloQueue) {
   const { info } = raw;
   if (raw.metadata.matchId !== expectedId) throw new SyncFault("MATCH_ID_MISMATCH");
   const [major, minor] = info.gameVersion.split(".").map(Number);
   const oldMilliseconds = major < 11 || (major === 11 && minor < 20);
   const durationSeconds = oldMilliseconds ? Math.floor(info.gameDuration / 1000) : info.gameDuration;
-  if (info.queueId !== soloQueue || durationSeconds < 300 || /abort|remake/i.test(info.endOfGameResult ?? "")) return null;
+  if (info.queueId !== queue || durationSeconds < 300 || /abort|remake/i.test(info.endOfGameResult ?? "")) return null;
   const rows = info.participants;
   if (new Set(rows.map((p) => p.participantId)).size !== 10 || new Set(rows.map((p) => p.puuid)).size !== 10 ||
       !rows.some((p) => p.puuid === puuid) || rows.filter((p) => p.teamId === 100).length !== 5) {

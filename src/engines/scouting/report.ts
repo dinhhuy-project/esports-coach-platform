@@ -1,0 +1,228 @@
+import { z } from "zod";
+import { phases, roles } from "@/config/player-analytics";
+import { calculateProfiles } from "@/engines/player/profile";
+import { ratio, round, sum } from "@/engines/player/math";
+import { profileSchema, type Game, type Filters } from "@/engines/player/types";
+import { analyzeInput } from "@/modules/analytics/contracts";
+
+import { rules, scoutingVersion } from "@/config/scouting";
+const number = z.number().finite().nullable();
+const count = z.number().int().nonnegative();
+const rate = z.object({ count, total: count, rate: number });
+const confidence = profileSchema.shape.confidence;
+const sample = z.object({
+  id: z.string(),
+  champion: z.number(),
+  patch: z.string(),
+  at: z.iso.datetime(),
+  earlyDeath: z.boolean().nullable(),
+  gd15: number,
+  goldShare: number,
+  damageShare: number,
+  phases: z.record(z.enum(phases), number),
+});
+const roleReport = z.object({
+  role: z.enum(roles),
+  sample: count,
+  coverage: z.number(),
+  confidence,
+  phases: profileSchema.shape.phases,
+  strongPhases: z.array(z.enum(phases)),
+  threats: z.array(profileSchema.shape.pool.element.extend({ threat: number, confidence })),
+  deaths: rate,
+  deficit: rate,
+  medianGd15: number,
+  laneWeakness: z.boolean().nullable(),
+  resourceGames: count,
+  goldShare: number,
+  damageShare: number,
+  hypothesis: z.enum(["CARRY", "WEAK_SIDE"]).nullable(),
+  evidence: z.array(sample),
+});
+const teamGame = z.object({
+  id: z.string(),
+  patch: z.string(),
+  at: z.iso.datetime(),
+  side: z.enum(["BLUE", "RED"]),
+  goldLeader: z.uuid().nullable(),
+  damageLeader: z.uuid().nullable(),
+  members: z.array(z.uuid()).length(5),
+  win: z.boolean().nullable(),
+});
+export const reportSchema = z.object({
+  version: z.literal(scoutingVersion),
+  profileVersion: z.string(),
+  rules: z.object({
+    cutoffMinutes: count,
+    minimum: count,
+    carry: z.number(),
+    weak: z.number(),
+    deficitFrequency: z.number(),
+    phaseStrong: z.number(),
+    threat: z.object({ pick: z.number(), win: z.number(), performance: z.number() }),
+    oneTrick: z.object({ games: count, pickRate: z.number(), peerGames: count, gap: z.number() }),
+  }),
+  asOf: z.iso.datetime(),
+  filters: analyzeInput,
+  opponentId: z.uuid(),
+  name: z.string(),
+  individualQueue: z.literal(420),
+  teamQueue: z.literal(440),
+  players: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      riotId: z.string(),
+      declaredRole: z.enum(roles).nullable(),
+      roles: z.array(roleReport),
+    }),
+  ),
+  team: z.object({
+    games: z.array(teamGame),
+    results: rate,
+    confidence,
+    resourceLeaders: z.array(z.object({ playerId: z.uuid(), games: count })),
+    resourceSamples: count,
+  }),
+});
+export type Report = z.infer<typeof reportSchema>;
+export type TeamGame = z.infer<typeof teamGame>;
+function fraction(matches: boolean[]) {
+  const count = matches.filter(Boolean).length;
+  return { count, total: matches.length, rate: ratio(count, matches.length) };
+}
+export function sampleConfidence(n: number) {
+  return n >= 30 ? "HIGH" : n >= 15 ? "MEDIUM" : n >= 5 ? "LOW" : "INSUFFICIENT";
+}
+export function teamResults(games: TeamGame[]) {
+  const results = fraction(games.flatMap((g) => (g.win === null ? [] : [g.win])));
+  const resourceLeaders = new Map<string, number>();
+  const measured = games.filter((g) => g.goldLeader !== null && g.damageLeader !== null);
+  for (const g of measured) {
+    if (g.goldLeader && g.goldLeader === g.damageLeader)
+      resourceLeaders.set(g.goldLeader, (resourceLeaders.get(g.goldLeader) ?? 0) + 1);
+  }
+  return {
+    games,
+    results,
+    confidence: sampleConfidence(results.total),
+    resourceSamples: measured.length,
+    resourceLeaders: [...resourceLeaders]
+      .map(([playerId, games]) => ({ playerId, games }))
+      .sort((a, b) => b.games - a.games || a.playerId.localeCompare(b.playerId)),
+  };
+}
+function earlyDeath(g: Game): boolean | null {
+  const end = rules.cutoffMinutes * 60000;
+  if (g.duration * 1000 < end || !g.frames.length || g.frames[0].timestamp > 5000) return null;
+  let previous = -1,
+    covered = false;
+  for (const frame of g.frames) {
+    if (frame.timestamp <= previous || (previous >= 0 && frame.timestamp - previous > 75000)) return null;
+    previous = frame.timestamp;
+    if (previous >= end) {
+      covered = true;
+      break;
+    }
+  }
+  if (!covered) return null;
+  const kills = g.frames.flatMap((f) =>
+    f.events.filter((e) => e.type === "CHAMPION_KILL" && e.timestamp < end),
+  );
+  if (kills.some((e) => e.victimId === g.ownSlot)) return true;
+  return kills.some((e) => !e.victimId || e.victimId > 10) ? null : false;
+}
+function median(values: number[]) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+}
+export function scoutPlayer(games: Game[], filters: Filters, asOf: string) {
+  const byId = new Map(
+    games
+      .filter(
+        (g) =>
+          g.source === filters.source && g.queueId === 420 && (!filters.patch || g.patch === filters.patch),
+      )
+      .map((g) => [g.id, g]),
+  );
+  return calculateProfiles(games, filters, asOf)
+    .filter((p) => p.sample > 0)
+    .map((p) => {
+      const evidence = p.history.map((h) => {
+        const g = byId.get(h.id)!;
+        const self = g.slots.find((s) => s.slot === g.ownSlot)!;
+        const team = g.slots.filter((s) => s.side === self.side);
+        const share = (key: "goldEarned" | "totalDamageDealtToChampions") =>
+          team.length === 5
+            ? ratio(self.stats?.[key] ?? null, sum(team.map((s) => s.stats?.[key] ?? null)))
+            : null;
+        return {
+          id: g.id,
+          champion: g.championId,
+          patch: g.patch,
+          at: g.playedAt,
+          earlyDeath: earlyDeath(g),
+          gd15: h.metrics.find((m) => m.metric === "gd15")?.raw ?? null,
+          goldShare: share("goldEarned"),
+          damageShare: share("totalDamageDealtToChampions"),
+          phases: h.phases,
+        };
+      });
+      const lane = evidence.flatMap((e) => (e.gd15 === null ? [] : [e.gd15]));
+      const deficit = fraction(lane.map((n) => n < 0));
+      const medianGd15 = median(lane);
+      const paired = evidence.filter((e) => e.goldShare !== null && e.damageShare !== null);
+      const mean = (key: "goldShare" | "damageShare") =>
+        paired.length ? round(paired.reduce((n, e) => n + e[key]!, 0) / paired.length) : null;
+      const goldShare = mean("goldShare"),
+        damageShare = mean("damageShare");
+      let hypothesis: "CARRY" | "WEAK_SIDE" | null = null;
+      if (paired.length >= rules.minimum && goldShare !== null && damageShare !== null) {
+        if (goldShare >= rules.carry && damageShare >= rules.carry) hypothesis = "CARRY";
+        if (goldShare <= rules.weak && damageShare <= rules.weak) hypothesis = "WEAK_SIDE";
+      }
+      const threats = p.pool
+        .map((c) => ({
+          ...c,
+          threat:
+            c.performance === null || c.adjustedWinRate === null
+              ? null
+              : round(
+                  rules.threat.pick * c.pickRate * 100 +
+                    rules.threat.win * c.adjustedWinRate * 100 +
+                    rules.threat.performance * c.performance,
+                ),
+          confidence: lowerConfidence(p.confidence, Math.min(c.scoredGames, c.knownResults)),
+        }))
+        .sort((a, b) => (b.threat ?? -1) - (a.threat ?? -1) || a.id - b.id);
+      return {
+        role: p.role,
+        sample: p.sample,
+        coverage: p.coverage,
+        confidence: p.confidence,
+        phases: p.phases,
+        strongPhases: phases.filter(
+          (key) => p.phases[key].games >= rules.minimum && (p.phases[key].score ?? -1) >= rules.phaseStrong,
+        ),
+        threats,
+        deaths: fraction(evidence.flatMap((e) => (e.earlyDeath === null ? [] : [e.earlyDeath]))),
+        deficit,
+        medianGd15,
+        laneWeakness:
+          lane.length >= rules.minimum && medianGd15 !== null
+            ? medianGd15 < 0 && deficit.rate! >= rules.deficitFrequency
+            : null,
+        resourceGames: paired.length,
+        goldShare,
+        damageShare,
+        hypothesis,
+        evidence,
+      };
+    });
+}
+function lowerConfidence(level: z.infer<typeof confidence>, n: number) {
+  const levels = confidence.options;
+  const observed = sampleConfidence(n);
+  return levels.indexOf(level) < levels.indexOf(observed) ? level : observed;
+}

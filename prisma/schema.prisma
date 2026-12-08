@@ -88,6 +88,7 @@ model Team {
   rosters          TeamRoster[]
   homePreparations MatchupPreparation[] @relation("PreparationHome")
   awayPreparations MatchupPreparation[] @relation("PreparationOpponent")
+  scoutingReports ScoutingReport[]
 
   @@unique([id, ownerId, kind])
   @@index([ownerId, kind])
@@ -139,7 +140,7 @@ model TeamRoster {
   teamKind      TeamKind  @map("team_kind")
   playerId      String    @map("player_id") @db.Uuid
   homeSlot      Int?      @map("home_slot") @db.SmallInt
-  primaryRole   Role      @map("primary_role")
+  primaryRole   Role?     @map("primary_role")
   eligibleRoles Role[]    @map("eligible_roles")
   activeFrom    DateTime  @default(now()) @map("active_from") @db.Timestamptz(3)
   activeTo      DateTime? @map("active_to") @db.Timestamptz(3)
@@ -270,11 +271,27 @@ model MatchupPreparation {
   home         Team           @relation("PreparationHome", fields: [teamId, ownerId, homeKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
   opponent     Team?          @relation("PreparationOpponent", fields: [opponentId, ownerId, opponentKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
   options      LineupOption[] @relation("PreparationOptions")
+  scoutingId String? @map("scouting_id") @db.Uuid
+  scouting ScoutingReport? @relation(fields: [scoutingId, opponentId, ownerId], references: [id, opponentId, ownerId], onDelete: Restrict, onUpdate: Restrict)
   selected     LineupOption?  @relation("SelectedOption", fields: [selectedId, id, ownerId], references: [id, preparationId, ownerId], onDelete: NoAction, onUpdate: Restrict)
 
   @@unique([id, ownerId])
   @@index([ownerId, teamId, createdAt])
   @@map("matchup_preparations")
+}
+
+model ScoutingReport {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  opponentId String @map("opponent_id") @db.Uuid
+  kind TeamKind @default(OPPONENT)
+  computedAt DateTime @map("computed_at") @db.Timestamptz(3)
+  evidence Json
+  opponent Team @relation(fields: [opponentId, ownerId, kind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  preparations MatchupPreparation[]
+  @@unique([id, opponentId, ownerId])
+  @@index([ownerId, opponentId, computedAt])
+  @@map("scouting_reports")
 }
 
 model LineupOption {

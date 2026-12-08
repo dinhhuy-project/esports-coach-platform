@@ -73,6 +73,7 @@ export class LineupService {
           id: p.id,
           teamId: p.teamId,
           opponentId: p.opponentId,
+          scoutingId: p.scoutingId,
           revision: p.revision,
           selectedId: p.selectedId,
           reason: p.reason,
