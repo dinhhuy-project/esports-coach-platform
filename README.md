@@ -72,6 +72,12 @@ Mở **Cầu thủ → hồ sơ cầu thủ → Phân tích theo vai trò**. Ch�
 
 Để thử bằng dữ liệu tổng hợp trên DB test đã migrate, đặt thông tin đăng nhập DEMO như hướng dẫn phía trên rồi chạy `npx prisma db seed --config prisma.test.config.ts -- --analytics`. Trong ứng dụng trỏ đến DB đó, mở **Minh · DEMO Flex**, chọn nguồn **DEMO** và tính hồ sơ. Fixture có 7 trận TOP và 5 trận SUPPORT. Chạy lại lệnh giữ nguyên lịch sử đã tạo.
 
+## Phối hợp và đội hình
+
+Mở **Đội nhà → Phối hợp và đội hình**. Chọn nguồn và patch khớp với hồ sơ đã tính ở M04. Chọn vai trò và bấm ô trong ma trận để xem hai cầu thủ đã chơi chung bao nhiêu trận. Tạo hồ sơ chuẩn bị, khóa những vị trí HLV đã chọn rồi bấm **Sinh đội hình**. Có thể so sánh mọi phương án khả thi theo ba mục tiêu, xem dự bị và chênh lệch trước khi xác nhận. Hồ sơ đã xác nhận mở lại từ mục **Hồ sơ đã lưu**.
+
+Để thử offline trên DB test đã migrate với tài khoản DEMO riêng và đội nhà trống, chạy `npx prisma db seed --config prisma.test.config.ts -- --lineups`. Fixture tạo sáu cầu thủ và 12 trận DEMO. Trong ứng dụng trỏ đến DB đó, mở phân tích từng cầu thủ, chọn nguồn DEMO và **Tính và lưu hồ sơ**. Trang đội hình cũng chọn nguồn DEMO. Chạy lại seed giữ nguyên roster và lịch sử mẫu đã tạo.
+
 ## Phiên bản
 
 | Thành phần | Phiên bản |

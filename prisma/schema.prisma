@@ -79,13 +79,15 @@ model LoginBucket {
 }
 
 model Team {
-  id      String       @id @default(uuid()) @db.Uuid
-  ownerId String       @map("owner_id") @db.Uuid
-  name    String       @db.VarChar(80)
-  kind    TeamKind
-  region  String
-  owner   User         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  rosters TeamRoster[]
+  id               String               @id @default(uuid()) @db.Uuid
+  ownerId          String               @map("owner_id") @db.Uuid
+  name             String               @db.VarChar(80)
+  kind             TeamKind
+  region           String
+  owner            User                 @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rosters          TeamRoster[]
+  homePreparations MatchupPreparation[] @relation("PreparationHome")
+  awayPreparations MatchupPreparation[] @relation("PreparationOpponent")
 
   @@unique([id, ownerId, kind])
   @@index([ownerId, kind])
@@ -93,19 +95,22 @@ model Team {
 }
 
 model Player {
-  id           String              @id @default(uuid()) @db.Uuid
-  ownerId      String              @map("owner_id") @db.Uuid
-  displayName  String              @map("display_name")
-  gameName     String              @map("game_name")
-  tagLine      String              @map("tag_line")
-  platform     String
-  puuid        String?
-  soloRank     Json?               @map("solo_rank")
-  owner        User                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  rosters      TeamRoster[]
-  participants MatchParticipant[]
-  jobs         SyncJob[]
-  profiles     PlayerRoleProfile[]
+  id            String              @id @default(uuid()) @db.Uuid
+  ownerId       String              @map("owner_id") @db.Uuid
+  displayName   String              @map("display_name")
+  gameName      String              @map("game_name")
+  tagLine       String              @map("tag_line")
+  platform      String
+  puuid         String?
+  soloRank      Json?               @map("solo_rank")
+  owner         User                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  rosters       TeamRoster[]
+  participants  MatchParticipant[]
+  jobs          SyncJob[]
+  profiles      PlayerRoleProfile[]
+  synergyA      PlayerSynergy[]     @relation("PairA")
+  synergyB      PlayerSynergy[]     @relation("PairB")
+  lineupMembers LineupMember[]
 
   @@unique([id, ownerId])
   @@unique([ownerId, puuid])
@@ -231,4 +236,73 @@ model RiotRateState {
   windows Json
 
   @@map("riot_rate_state")
+}
+
+model PlayerSynergy {
+  ownerId    String      @map("owner_id") @db.Uuid
+  playerA    String      @map("player_a") @db.Uuid
+  playerB    String      @map("player_b") @db.Uuid
+  roleA      Role        @map("role_a")
+  roleB      Role        @map("role_b")
+  source     MatchSource
+  computedAt DateTime    @map("computed_at") @db.Timestamptz(3)
+  evidence   Json
+  first      Player      @relation("PairA", fields: [playerA, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  second     Player      @relation("PairB", fields: [playerB, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([playerA, playerB, roleA, roleB, source])
+  @@map("player_synergies")
+}
+
+model MatchupPreparation {
+  id           String         @id @default(uuid()) @db.Uuid
+  ownerId      String         @map("owner_id") @db.Uuid
+  teamId       String         @map("team_id") @db.Uuid
+  opponentId   String?        @map("opponent_id") @db.Uuid
+  homeKind     TeamKind       @default(HOME) @map("home_kind")
+  opponentKind TeamKind       @default(OPPONENT) @map("opponent_kind")
+  revision     Int            @default(0)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  context      Json?
+  reason       String?
+  selectedId   String?        @map("selected_id") @db.Uuid
+  confirmation Json?
+  home         Team           @relation("PreparationHome", fields: [teamId, ownerId, homeKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  opponent     Team?          @relation("PreparationOpponent", fields: [opponentId, ownerId, opponentKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  options      LineupOption[] @relation("PreparationOptions")
+  selected     LineupOption?  @relation("SelectedOption", fields: [selectedId, id, ownerId], references: [id, preparationId, ownerId], onDelete: NoAction, onUpdate: Restrict)
+
+  @@unique([id, ownerId])
+  @@index([ownerId, teamId, createdAt])
+  @@map("matchup_preparations")
+}
+
+model LineupOption {
+  id            String               @id @default(uuid()) @db.Uuid
+  ownerId       String               @map("owner_id") @db.Uuid
+  preparationId String               @map("preparation_id") @db.Uuid
+  revision      Int
+  key           String
+  outcome       Json
+  preparation   MatchupPreparation   @relation("PreparationOptions", fields: [preparationId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+  selectedBy    MatchupPreparation[] @relation("SelectedOption")
+  members       LineupMember[]
+
+  @@unique([id, preparationId, ownerId])
+  @@unique([id, ownerId])
+  @@unique([preparationId, revision, key])
+  @@map("lineup_options")
+}
+
+model LineupMember {
+  optionId String       @map("option_id") @db.Uuid
+  ownerId  String       @map("owner_id") @db.Uuid
+  playerId String       @map("player_id") @db.Uuid
+  role     Role?
+  option   LineupOption @relation(fields: [optionId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
+  player   Player       @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([optionId, playerId])
+  @@unique([optionId, role])
+  @@map("lineup_members")
 }

@@ -29,6 +29,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/coa
     <header>
       <p className={"team-type" + (home ? "" : " opponent")}>{home ? "Đội nhà" : "Đối thủ"} · {team.region}</p>
       <h1>{team.name}</h1>
+      {home && <Link href={"/coach/teams/" + id + "/lineups"}>Phối hợp và đội hình</Link>}
       <p className="metric">{activeCount}{home && " / " + homeCapacity} cầu thủ</p>
       {home && <><div className="meter" aria-hidden="true">{Array.from({ length: homeCapacity }, (_, i) =>
         <i key={i} className={i < activeCount ? "filled" : ""} />)}</div>

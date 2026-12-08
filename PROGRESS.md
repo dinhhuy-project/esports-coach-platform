@@ -9,7 +9,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M02 | VERIFIED | PostgreSQL 16 và HTTP xác nhận tranh chấp slot cuối, lưu lịch sử, sửa vai trò Flex, chặn roster thiếu người và kiểm tra owner. 15 unit, 11 integration, 9 E2E đạt. |
 | M03 | VERIFIED | 25/25 unit, 18/18 integration, 10/10 E2E Chromium. Smoke Riot VN thật trên 3 tài khoản, 2 lượt mỗi tài khoản, 6 trận duy nhất, 60 participant và đủ 6 timeline. Catalog vi_VN có 173 tướng. |
 | M04 | VERIFIED | 34/34 unit, 21/21 integration, 11/11 E2E Chromium. Hồ sơ Flex tách vai trò và nguồn, lưu bằng chứng, giữ nhãn HLV sau khi tính lại. Migration mới và nâng từ M03 đã chạy trên PostgreSQL test. |
-| M05 | NOT_STARTED | — |
+| M05 | VERIFIED | 40/40 unit, 24/24 integration, 12/12 E2E Chromium. Kiểm tra 15 cặp, tối đa 720 đội hình, khóa vị trí, quyền của hai HLV, xác nhận đồng thời và đọc lại bản đã chốt. [Nhật ký nghiệm thu](#m05--08-12-2026) |
 | M06 | NOT_STARTED | — |
 | M07 | NOT_STARTED | — |
 | M08 | NOT_STARTED | — |
@@ -18,7 +18,7 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M05 — Synergy and lineup generator](plans/M05.md) đã đủ phụ thuộc M04, trạng thái `NOT_STARTED`. Phiên này kết thúc tại M04.
+[M06 — Opponent scouting](plans/M06.md) là mốc kế tiếp trong lộ trình, trạng thái `NOT_STARTED`. Phiên triển khai kết thúc tại M05.
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -170,3 +170,28 @@ Bắt đầu từ `dde5bfa` trên nhánh `main`, cây Git sạch. Đã đối ch
 Lượt tích hợp chạy đồng thời với production build có hai ca M01/M03 vượt timeout 5 giây. Chạy riêng đạt với cùng cấu hình. Ca nối M03 ban đầu dùng fixture có tổng số mạng của đội bằng 0 nên TOP thiếu thành phần bắt buộc. Đã sửa fixture của ca kiểm tra có điểm và giữ riêng unit test cho mẫu 0 mạng. Lượt E2E đầu chọn nhãn chênh vàng ở hai trận, đã giới hạn kiểm tra theo ID trận đang mở. Ảnh mobile phát hiện nhãn trục dài bị cắt, đã rút ngắn nhãn biểu đồ và giữ diễn giải đầy đủ ở danh sách. Lượt cuối đạt với kiểm tra biên nhãn. Trong công cụ kiểm tra DB tạm, lần đầu gọi trực tiếp Prisma thiếu `jiti` trong PATH. Đã chạy lại với PATH của npm và xác minh seed lặp thành công.
 
 Các quyết định D30–D34 và giới hạn hiệu chuẩn có trong [nhật ký kỹ thuật](docs/DECISIONS.md#m04--07-12-2026). Các tiêu chí M04 đã xác minh local. Chỉ chạy migration trên DB kiểm thử. M04 dùng fixture và dữ liệu đã lưu, không chạy lại smoke Riot trực tuyến hoặc CI trên runner GitHub. M05 chưa triển khai.
+
+### M05 · 08-12-2026
+
+M04 đã được nghiệm thu ở commit `e9e21f9`. Trước khi thêm M05, `npm run test:integration` đạt 21/21. Môi trường kiểm tra dùng Node 22.23.5, npm 10.9.9 và PostgreSQL 16.16. M05 đọc dữ liệu lịch sử đã lưu nên không có phụ thuộc bên ngoài chặn nghiệm thu.
+
+| Hạng mục | Bàn giao |
+|---|---|
+| M05.1 · Phối hợp theo vai trò | `src/engines/lineup/synergy.ts` và `src/modules/lineups/evidence.ts` đối chiếu lịch sử từng cặp. Ma trận 6 × 6 cho chọn vai trò và xem số trận cùng bên, bằng chứng về mạng và mục tiêu, tín hiệu phong cách, độ phủ và độ tin cậy. |
+| M05.2 · Sinh và so sánh đội hình | `src/engines/lineup/generate.ts` liệt kê cách phân năm vai trò và một dự bị theo roster HOME và các vị trí HLV khóa. Ba mục tiêu là cân bằng, áp lực đầu trận và kiểm soát bản đồ. HLV chọn phương án đối chiếu để xem chênh lệch và thành phần thiếu dữ liệu. |
+| M05.3 · Lưu và xác nhận | Migration `20261208000000_lineup_synergy`, dịch vụ `src/modules/lineups` và năm endpoint có kiểm tra owner. Mỗi lần sinh ghi phương án, thành viên và bằng chứng trong một giao dịch. Khi chốt, kiểm tra lại phiên bản và cả sáu thành viên. Lưu lựa chọn, vai trò, trọng số, bộ lọc, điểm và thời gian xác nhận. |
+| M05.4 · Luồng HLV | Từ **Đội nhà → Phối hợp và đội hình**, HLV có thể tạo hồ sơ chuẩn bị, so sánh, chốt và mở lại đội hình. Seed tùy chọn `--lineups` tạo bộ DEMO riêng. [Hướng dẫn sử dụng](README.md) · [Hợp đồng API](docs/ARCHITECTURE.md#hợp-đồng-m05) · [Quyết định D35–D38](docs/DECISIONS.md#m05--08-12-2026) |
+
+| Phép kiểm tra đã chạy | Kết quả |
+|---|---|
+| `npm test` | 40/40 đạt. Sáu ca M05 kiểm tra 15 cặp đối xứng, loại trận khác bên hoặc sai vai trò, so sánh kết quả với phép liệt kê hoán vị độc lập, khóa vị trí và dự bị, thiếu dữ liệu, vai trò cạnh tranh cùng một người, ba mục tiêu và trường hợp cùng phương án đứng đầu. |
+| `npm run test:integration` | 24/24 đạt trên DB test cổng 55433. Roster sáu người có thể chơi mọi vai trò sinh 720 phương án và lưu 4.320 dòng thành viên. Hai yêu cầu chốt phương án khác nhau chỉ có một yêu cầu thành công. Gửi lại cùng lựa chọn trả về bản đã lưu. Sau khi đổi tên cầu thủ và tính lại hồ sơ, bằng chứng đã chốt vẫn giống hệt. Đã kiểm tra tách owner, nguồn, patch và từ chối chốt khi membership thay đổi. |
+| `npm run db:generate`, `npx prisma validate --config prisma.test.config.ts`, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --config prisma.test.config.ts --exit-code` | Sinh Prisma Client thành công. Schema hợp lệ và khớp DB test. |
+| `prisma migrate deploy`, `prisma migrate status`, `prisma db seed -- --lineups` | Trên DB tạm mới, áp dụng đủ năm migration. Seed hai lần vẫn có 1 HLV, 6 cầu thủ, 12 trận DEMO và 120 participant. Trên DB tạm thứ hai, nâng từ bốn migration M04 lên M05 rồi đọc lại đúng ID, rank JSON và nội dung hồ sơ vai trò mẫu 12 trận đã lưu trước khi nâng. Hai DB tạm đều thuộc container test. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | ESLint với ngưỡng 0 cảnh báo, TypeScript strict và production build đều đạt. |
+| `npm run test:e2e` | 12/12 đạt trên Chromium với production build. Ca M05 đi từ trang đội nhà, đổi nguồn và vai trò, xử lý khóa trùng, sinh sáu phương án, đối chiếu, chọn mục tiêu kiểm soát, xác nhận và mở lại đúng lựa chọn. Ca này cũng kiểm tra phản hồi 401, 404 và 409. |
+| `npm run build` và `npm run test:e2e -- tests/e2e/lineups.spec.ts` sau chỉnh giao diện | Build đạt, ca M05 đạt 1/1. Đã xem ảnh ở 1280 × 840 và 390 × 844. Trên mobile, kiểm tra tự động xác nhận cột tên rộng ít nhất 88 px và giữ nguyên khi cuộn ngang trong bảng, trang không tràn ngang. |
+
+Ca kiểm tra sinh đồng thời ban đầu phát hiện lỗi tuần tự hóa PostgreSQL `40001` qua Prisma `P2010`. Dịch vụ đã xử lý lỗi này thành HTTP 409 để HLV tải lại đúng phiên bản. Lượt tích hợp đầy đủ sau sửa đã đạt. Việc xem ảnh phát hiện cột tên trong ma trận bị ép xuống từng ký tự, dẫn đến chỉnh giao diện và chạy riêng lại ca M05 trên bản build mới.
+
+Điểm và độ tin cậy dùng bộ quy tắc thử nghiệm `lineup-1.1.0`. Các kiểm tra M05 dùng dữ liệu kiểm thử có nguồn rõ ràng. Smoke Riot trực tuyến và CI trên GitHub chưa chạy cho M05. Migration và seed kiểm thử chỉ chạy trong PostgreSQL test.

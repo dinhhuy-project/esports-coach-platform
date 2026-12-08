@@ -1,0 +1,71 @@
+.lineups .slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.lineups .lineup-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.lineups table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 30rem;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+.lineups .pair-grid {
+  table-layout: fixed;
+  min-width: 49rem;
+}
+.lineups .pair-grid th {
+  overflow-wrap: break-word;
+}
+.lineups .pair-grid th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 6.5rem;
+  background: #121e30;
+}
+.lineups .position-slots {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .lineups .position-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.lineups caption {
+  color: var(--muted);
+  text-align: left;
+  margin-bottom: 8px;
+}
+.lineups td,
+.lineups th {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.lineups th {
+  font-weight: 600;
+}
+.lineups .pair-grid td button {
+  min-width: 0;
+  padding: 7px 4px;
+  background: #153347;
+  color: #aff1ff;
+  width: 100%;
+}
+.lineups td small {
+  display: block;
+  font-weight: 400;
+  white-space: normal;
+}
+.lineups summary {
+  cursor: pointer;
+}
+.lineups .panel p {
+  overflow-wrap: anywhere;
+}

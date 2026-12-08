@@ -4,14 +4,16 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { testDatabaseUrl } from "../tests/database";
 import { seedDemo } from "./demo";
 import { seedAnalyticsDemo } from "./analytics-demo";
+import { seedLineupDemo } from "./lineup-demo";
 
 async function main() {
   const connectionString = process.argv.includes("--test-db") ? testDatabaseUrl() : process.env.DATABASE_URL;
   if (!connectionString) throw new Error("Thiếu cấu hình DB.");
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   try {
-    const { coachId } = await seedDemo(db, process.env.DEMO_EMAIL, process.env.DEMO_PASSWORD);
+    const { coachId, teamId } = await seedDemo(db, process.env.DEMO_EMAIL, process.env.DEMO_PASSWORD);
     if (process.argv.includes("--analytics")) await seedAnalyticsDemo(db,coachId);
+    if (process.argv.includes("--lineups")) await seedLineupDemo(db,coachId,teamId);
     console.info("Tài khoản và đội nhà DEMO đã sẵn sàng.");
   } finally {
     await db.$disconnect();

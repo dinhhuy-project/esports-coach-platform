@@ -150,3 +150,19 @@ Hồ sơ cầu thủ có đường dẫn `/coach/players/:id/analytics`. Cả ba
 Dấu vết từng trận gồm ID ngoài, patch, thời điểm, kết quả, thời lượng, tướng, vai trò của hồ sơ, trọng số gần đây, điểm thành phần/giai đoạn và giá trị thô, ngưỡng, trọng số của từng chỉ số. Với thành phần đủ độ phủ, engine chuẩn hóa lại trọng số các giá trị hiện có. Độ phủ chung đếm phần trọng số đầu vào có dữ liệu. Performance cần đủ trọng số thành phần tính được và thành phần cốt lõi của vai trò. Kết quả riêng tư được kiểm tra bằng Zod khi ghi và đọc JSONB.
 
 Bảng `player_role_profiles` dùng khóa chính `(player_id, role, source)` và FK ghép `(player_id, owner_id)`. Xóa một cầu thủ được phép xóa cache phân tích của chính cầu thủ đó. Các ràng buộc lịch sử trận và roster của M01–M03 vẫn áp dụng. Khi đồng bộ thêm trận hoặc thay patch, HLV bấm **Tính và lưu hồ sơ** để tạo kết quả mới. Tham số, công thức và ngưỡng được mô tả ở [A01–A03](ALGORITHMS.md) và [D30–D34](DECISIONS.md).
+
+## Hợp đồng M05
+
+Mở **Đội nhà → Phối hợp và đội hình**. Ma trận ra quyết định trước trận hiển thị tối đa 15 cặp người, cho phép chọn vai trò của từng người và xem mẫu trực tiếp, dự đoán, mẫu số sự kiện, dữ liệu thiếu, độ tin cậy và ngày tính. Các API dùng tiền tố `/api/v1`, phiên HLV và quy tắc Origin/JSON của M01.
+
+| Phương thức và đường dẫn | Hợp đồng |
+|---|---|
+| GET `/teams/:id/synergy` | Tham số `source` nhận RIOT (mặc định) hoặc DEMO. Có thể lọc theo patch major.minor. Trả roster HOME hiện tại, hồ sơ M04 khớp nguồn và patch, các cặp theo người và vai trò cùng bằng chứng theo phiên bản. Toàn bộ dữ liệu trả về được đọc trong một giao dịch Repeatable Read. |
+| POST `/preparations` | Nhận `{teamId,opponentId?}`. Bắt buộc đội nhà của HLV. Đối thủ tùy chọn phải thuộc cùng HLV và có loại OPPONENT. Trả 201 cùng ID và revision 0. |
+| POST `/preparations/:id/lineups` | Nhận `{expectedRevision,source?,patch?,locks?}`. Khóa là ánh xạ vai trò hoặc BENCH sang player ID. Thành công trả `{revision,count,reason}`. Đội thiếu người trả 409. Khóa một người vào hai chỗ hoặc thiếu người đủ điều kiện cho một nhóm vai trò trả bản sinh có 0 phương án và lý do. ID ngoài roster trả 404. |
+| GET `/preparations/:id` | Trả ngữ cảnh, revision, các phương án cùng 5 starter/1 bench, điểm cho ba mục tiêu, độ phủ, mười khóa cặp, số hồ sơ có bằng chứng, lý do nếu bất khả thi và bản đã xác nhận nếu có. |
+| POST `/lineups/:id/confirm` | Nhận `{expectedRevision,objective?}`. Mục tiêu DEFAULT, EARLY hoặc CONTROL, mặc định DEFAULT. Server xác nhận trong transaction và trả `{confirmation}`. Roster thay đổi, revision cũ hoặc lựa chọn cạnh tranh trả 409. Lặp đúng cùng lựa chọn trả bản đã lưu. |
+
+Bảng `player_synergies` giữ lần tính gần nhất theo cặp/vai trò/nguồn khi sinh đội hình, kể cả bộ lọc patch và mốc thời gian trong bằng chứng. Ma trận mới đọc dữ liệu hiện hành. Bản sinh lưu bộ bằng chứng riêng để khi mở lại không phụ thuộc vào cache cặp. `matchup_preparations`, `lineup_options` và `lineup_members` dùng FK ghép theo owner. Khóa chọn phương án gồm cả ID chuẩn bị. Mỗi phương án có player ID phân biệt, mỗi vai trò tối đa một người, đúng một ghế dự bị khi chốt. JSONB được kiểm tra bằng Zod. Bản xác nhận không phụ thuộc vào tên, roster hoặc hồ sơ M04 được cập nhật về sau.
+
+S (phối hợp) lấy trung bình có trọng số mười cặp trong chính phương án đang xét. V (kiểm soát bản đồ) lấy trung bình tầm nhìn và mục tiêu của từng vai trò có đủ cả hai thành phần. Điểm cuối trận được hiển thị riêng. Bảng so sánh lấy phương án đối chiếu do HLV chọn, mặc định là phương án đầu của mục tiêu cân bằng. Chênh lệch bằng điểm đang xem trừ điểm đối chiếu, trả null khi thiếu một vế. Chi tiết về mẫu, thứ tự xếp và ngưỡng thử nghiệm nằm trong [D35–D38](DECISIONS.md#m05--08-12-2026).
