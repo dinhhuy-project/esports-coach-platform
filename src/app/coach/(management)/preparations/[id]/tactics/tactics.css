@@ -1,0 +1,27 @@
+.tactics .role-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+.tactics summary {
+  cursor: pointer;
+  padding-block: 0.4rem;
+}
+.tactics form {
+  margin-top: 1rem;
+}
+.tactics textarea {
+  display: block;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.55rem 0.7rem;
+  color: inherit;
+  background: #0f1929;
+  border: 1px solid #475569;
+  border-radius: 0.4rem;
+  resize: vertical;
+}
+.tactics textarea:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}

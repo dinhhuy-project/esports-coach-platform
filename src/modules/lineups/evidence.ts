@@ -140,6 +140,7 @@ export async function loadContext(
       performance: p.performance,
       consistency: p.consistency,
       mid: p.phases.mid,
+      championPool: p.pool.map(({ id, name, games }) => ({ id, name, games })),
       matchIds: p.history.map((g) => g.id),
       signals: byKey(styleAxes, (axis) => (axis === "early" || axis === "late" ? p.phases[axis] : p.radar[axis])),
     };

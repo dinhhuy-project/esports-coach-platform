@@ -39,7 +39,7 @@ export function validate<T>(schema: z.ZodType<T>, input: unknown): T {
   return result.data;
 }
 
-export async function readMutation<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+export async function readMutation<T>(request: Request, schema: z.ZodType<T>, maxBytes = 4096): Promise<T> {
   // Next can normalize a loopback URL to localhost. Host retains the browser's authority.
   const url = new URL(request.url);
   const authority = request.headers.get("host") ?? url.host;
@@ -58,7 +58,7 @@ export async function readMutation<T>(request: Request, schema: z.ZodType<T>): P
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 4096) {
+      if (size > maxBytes) {
         await reader.cancel();
         throw new ApiError(413, "BODY_TOO_LARGE", "Nội dung quá dài.");
       }

@@ -275,9 +275,27 @@ model MatchupPreparation {
   scouting ScoutingReport? @relation(fields: [scoutingId, opponentId, ownerId], references: [id, opponentId, ownerId], onDelete: Restrict, onUpdate: Restrict)
   selected     LineupOption?  @relation("SelectedOption", fields: [selectedId, id, ownerId], references: [id, preparationId, ownerId], onDelete: NoAction, onUpdate: Restrict)
 
+  tactics TacticalRevision[]
+
+  @@unique([id, ownerId, selectedId])
   @@unique([id, ownerId])
   @@index([ownerId, teamId, createdAt])
   @@map("matchup_preparations")
+}
+
+model TacticalRevision {
+  preparationId String @map("preparation_id") @db.Uuid
+  revision      Int
+  ownerId       String @map("owner_id") @db.Uuid
+  optionId      String @map("option_id") @db.Uuid
+  generated     Json
+  edits         Json
+  finalized     Boolean @default(false)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  preparation   MatchupPreparation @relation(fields: [preparationId,ownerId,optionId], references: [id,ownerId,selectedId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([preparationId, revision])
+  @@map("tactical_revisions")
 }
 
 model ScoutingReport {

@@ -177,3 +177,15 @@ S (phối hợp) lấy trung bình có trọng số mười cặp trong chính p
 | POST `/sync/jobs` | Chấp nhận thêm `queueId` bằng 420 hoặc 440, mặc định 420. Chỉ cho phép tạo job 440 cho cầu thủ đối thủ đang hoạt động. Queue được lưu trong checkpoint và kiểm tra lại khi nhập chi tiết từng trận. Một job còn hoạt động ở queue khác trả 409. |
 
 Nguồn, cửa sổ và mẫu số gắn với mỗi báo cáo. Bằng chứng Solo/Duo được nhóm theo cầu thủ và vai trò trong trận. Bằng chứng Flex được nhóm theo cùng năm người trong một trận đã xác minh. Nếu roster đối thủ chưa biết vai trò, API roster nhận `primaryRole: null` và `eligibleRoles: []`. Đội HOME vẫn cần vai trò chính. [Quy tắc và giới hạn mẫu](DECISIONS.md#m06--08-12-2026)
+
+## Hợp đồng M07
+
+Từ hồ sơ chuẩn bị đội hình, HLV vào `/coach/preparations/:id/tactics`. Trang hiển thị lớp đội nhà, đối thủ, chiến lược và năm nhiệm vụ. Bản sinh tham chiếu các nguồn theo ID, phiên bản và mốc UTC. Bằng chứng Solo/Duo là xu hướng của từng người chơi. Trận Flex đã xác minh có mẫu số riêng. Bể tướng trước draft lấy từ các hồ sơ đã chốt. Hook nội bộ nhận hai bộ gán tướng theo vai trò sau xác nhận.
+
+| API dưới `/api/v1` | Dữ liệu và kết quả |
+|---|---|
+| GET `/preparations/:id/tactics` | Trả `{teamId,selectedId,scoutingId,plan}`. Khi chưa sinh, `plan=null`. Query `revision` dương mở bản cụ thể. Sai chủ hồ sơ hoặc revision không tồn tại trả 404. |
+| POST `/preparations/:id/generate` | Nhận `{expectedRevision}`, dùng 0 khi chưa có bản nào. Đọc bằng chứng phía server và trả 201 cùng `{revision}`. Đội hình chưa xác nhận trả 409. |
+| PATCH `/preparations/:id/tactics` | EDIT nhận `{action:"EDIT",expectedRevision,edits:{strategy?,roles:{TOP?,JUNGLE?,MID?,ADC?,SUPPORT?}}}`. Đây là toàn bộ phần chỉnh sửa của phiên bản mới, mỗi chỉ dẫn tối đa 400 ký tự. FINALIZE nhận `{action:"FINALIZE",expectedRevision}` để chốt đúng bản đã lưu. Trả 200 cùng `{revision}`. Revision cũ hoặc sửa trực tiếp bản đã chốt trả 409. |
+
+Bảng `tactical_revisions` dùng khóa chính `(preparation_id,revision)`. FK ghép buộc `(preparation_id,owner_id,option_id)` khớp đúng phương án đã chọn của hồ sơ. Mỗi hàng lưu JSONB đã kiểm tra với Zod, gồm bốn lớp sinh tự động, phần chỉnh sửa HLV riêng, thời điểm và cờ chốt. Trigger ngăn cập nhật hàng cũ. Giao dịch khóa dòng hồ sơ rồi so revision, nên hai lần ghi cùng revision chỉ một lần thành công. [Quyết định D45–D48](DECISIONS.md#m07--09-12-2026)

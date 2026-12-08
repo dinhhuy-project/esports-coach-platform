@@ -21,6 +21,7 @@ export const roleEvidence = z.object({
   confidence: z.enum(["INSUFFICIENT", "LOW", "MEDIUM", "HIGH"]),
   limit: count,
   patch: z.string().nullable(),
+  championPool: z.array(z.object({ id: z.number().int().positive(), name: id, games: count })).max(50).optional(),
   performance: score,
   consistency: score,
   mid: signalSchema,

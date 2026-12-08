@@ -99,3 +99,9 @@ Mở **Danh sách đội → đội đối thủ**, thêm cầu thủ bằng Rio
 Để lưu bản đang xem, chọn một hồ sơ chuẩn bị có đúng đối thủ rồi bấm **Chốt bản đang xem**. Có thể tạo hồ sơ chuẩn bị từ **Đội nhà → Phối hợp và đội hình**. Khi mở lại hồ sơ đó, liên kết **Mở báo cáo đối thủ đã chốt** dẫn về đúng phiên bản.
 
 Trên DB test đã migrate và được cấu hình tài khoản DEMO, chạy `npx prisma db seed --config prisma.test.config.ts -- --scouting`. Mở **Sông Hồng · DEMO M06**, chọn nguồn **DEMO**. Bộ mẫu có năm cầu thủ, 16 trận cá nhân và ba trận Flex, trong đó hai trận đủ năm người cùng bên.
+
+## Kế hoạch chiến thuật
+
+Mở **Đội nhà → Phối hợp và đội hình**, chọn hồ sơ chuẩn bị và xác nhận năm người xuất phát. Nếu đã có báo cáo đối thủ, chốt báo cáo vào cùng hồ sơ. Mở **Kế hoạch chiến thuật → Sinh chiến thuật** để xem bằng chứng đội nhà, đối thủ, hướng chính và nhiệm vụ cho từng vai trò.
+
+Trong **Chỉnh chỉ dẫn của HLV**, nhập chiến lược hoặc hướng dẫn riêng theo vai trò, bấm **Lưu chỉnh sửa** rồi **Chốt chiến thuật đã lưu**. **Phiên bản trước** mở lại đúng nội dung từng lần lưu. Có thể sinh bản mới khi có thêm báo cáo. Giao diện giữ riêng nội dung hệ thống và phần HLV chọn. [Quy tắc và giới hạn bằng chứng](docs/DECISIONS.md#m07--09-12-2026)

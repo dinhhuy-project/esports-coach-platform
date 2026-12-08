@@ -11,14 +11,14 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M04 | VERIFIED | 34/34 unit, 21/21 integration, 11/11 E2E Chromium. Hồ sơ Flex tách vai trò và nguồn, lưu bằng chứng, giữ nhãn HLV sau khi tính lại. Migration mới và nâng từ M03 đã chạy trên PostgreSQL test. |
 | M05 | VERIFIED | 40/40 unit, 24/24 integration, 12/12 E2E Chromium. Kiểm tra 15 cặp, tối đa 720 đội hình, khóa vị trí, quyền của hai HLV, xác nhận đồng thời và đọc lại bản đã chốt. [Nhật ký nghiệm thu](#m05--08-12-2026) |
 | M06 | VERIFIED | 44/44 unit, 27/27 integration, 13/13 E2E Chromium. Mẫu cá nhân Solo/Duo và mẫu đội Flex được kiểm tra riêng. Đã xác minh quyền HLV và bản báo cáo đã chốt trên PostgreSQL test. [Nhật ký nghiệm thu](#m06--08-12-2026) |
-| M07 | NOT_STARTED | — |
+| M07 | VERIFIED | 54/54 unit, 37/37 integration, 14/14 E2E Chromium. Đã kiểm tra xung đột chiến lược, năm nhiệm vụ, quyền HLV, lưu đồng thời và nâng từ M06. [Nhật ký nghiệm thu](#m07--09-12-2026--four-layer-tactical-engine) |
 | M08 | NOT_STARTED | — |
 | M09 | NOT_STARTED | — |
 | M10 | NOT_STARTED | — |
 | M11 | NOT_STARTED | — |
 
 ## Next action
-[M07 — Four-layer Tactical Engine](plans/M07.md) ở trạng thái `NOT_STARTED`. Bước xác minh còn lại sau rà soát M01–M06 là chạy GitHub Actions trên commit chứa bản sửa. [Workflow thất bại trên `3b918d7`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48013167145).
+M07 đã nghiệm thu cục bộ. M08 là milestone kế tiếp trong lộ trình và vẫn ở `NOT_STARTED`. CI đã xác nhận commit nền M01–M06. [Workflow thành công trên `c64b064`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48063042727)
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -263,3 +263,25 @@ Quyết định về xác minh tài khoản, phiên bản snapshot và các ngư
 | Linux Debian Bookworm, Node 22.23.5, PostgreSQL 16.16 hoàn toàn mới | `npm ci` thành công. `npm run test:integration` áp dụng đủ sáu migration và đạt 35/35 với cấu hình Vitest của repository. Container và DB test riêng đã được dọn. |
 
 Các lượt kiểm tra trên dùng adapter Riot giả lập và dữ liệu test. Chưa chạy lại smoke Riot thật trong đợt rà soát này. Bản sửa ở working tree, chưa có kết quả GitHub Actions cho bản sửa. M07 vẫn ở trạng thái `NOT_STARTED`.
+
+### M07 · 09-12-2026 · Four-layer Tactical Engine
+
+**Điều kiện đầu vào.** Checkout ban đầu sạch tại `c64b064`. Workflow Foundation checks của commit này thành công. Trước khi đổi mã, bộ integration M01–M06 đạt 35/35 trên PostgreSQL test. M05 có bản xác nhận đội hình và M06 có báo cáo scouting theo ID, đủ để bắt đầu M07. [GitHub Actions của c64b064](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48063042727)
+
+| Hạng mục | Bằng chứng nghiệm thu |
+|---|---|
+| M07.1 · Bốn lớp | `src/engines/tactics` đọc bằng chứng đội hình và đối thủ, chọn một chiến lược chính và giao năm nhiệm vụ theo starter. Unit kiểm tra cả hai hướng TOP/BOT, thứ tự bằng chứng, mẫu thiếu, patch hoặc nguồn khác nhau, tín hiệu cặp chỉ dự đoán và hook tướng đã chốt. Mỗi nhiệm vụ có căn cứ, điều kiện và dự phòng. Khi dùng phương án mặc định, cỡ mẫu và điểm phù hợp của luật nhận `null`. |
+| M07.2 · Lưu kế hoạch | `src/modules/tactics`, hai route trong `src/app/api/v1/preparations/[id]` và bảng `tactical_revisions` lưu phiên bản gắn với HLV, hồ sơ, đội hình đã chốt. Hai yêu cầu sửa cùng revision cho một thành công và một 409. Integration kiểm tra từ chối sai HLV, sai phương án, revision trùng, sửa phiên bản đã chốt và đọc lại cả bản gốc lẫn chỉnh sửa sau khi sinh bản mới. |
+| M07.3 · Giao diện HLV | Từ trang đội hình mở **Kế hoạch chiến thuật**. E2E đi qua sinh → sửa nhiệm vụ TOP → chốt → tải lại → xem hai bản trước. Chromium kiểm tra bốn tiêu đề, đúng năm nhiệm vụ, hai trận Flex của fixture và chiều rộng 390 px. HLV thấy riêng đề xuất ban đầu và chỉ dẫn đã lưu. Ca E2E ghi `tactics-desktop.png` (1280 px) và `tactics-mobile.png` (390 px) vào `test-results/`. |
+
+**Dữ liệu và migration.** Trên hai DB dùng một lần của dịch vụ PostgreSQL test, đã triển khai đủ bảy migration từ DB trống và thử riêng đường nâng từ M06. Trước khi nâng, dùng sáu migration, mã xác nhận đội hình tại `c64b064` và dữ liệu DEMO để tạo hồ sơ có đội hình cùng báo cáo đã chốt. Sau migration và sau lần sinh chiến thuật đầu tiên, ID đội hình, báo cáo, revision M05 cùng checksum JSON của ngữ cảnh, xác nhận và scouting vẫn khớp. Bản đội hình cũ thiếu danh sách tướng vẫn sinh đủ năm nhiệm vụ. Đã dọn hai DB tạm. Khi cần quay lại ứng dụng M06, có thể giữ bảng bổ sung và các phiên bản chiến thuật để đọc lại khi nâng tiếp.
+
+| Kiểm tra cục bộ | Kết quả |
+|---|---|
+| `npm run db:generate`, Prisma validate và migrate diff với `prisma.test.config.ts` | Sinh client 7.10.1 thành công, schema hợp lệ và DB test không có chênh lệch với schema. |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Cả ba exit 0 trên Node 22.23.5. |
+| `npm test`, `npm run test:integration` | 54/54 unit, 37/37 integration đạt. Integration dùng DB `esports_coach_test` trên loopback. |
+| `npm run test:e2e` | 14/14 đạt trên Chromium với production build cục bộ. Đã sửa ca xem lịch sử để chờ đúng revision giữa hai lần chuyển trang và chờ nội dung sau khi tải lại. |
+| `git diff --check`, kiểm tra khoảng trắng cuối dòng ở 14 file mới | Đạt. |
+
+Các ca M07 dùng fixture và dịch vụ ứng dụng thật trên PostgreSQL test. Chưa chạy smoke Riot trực tiếp hoặc GitHub Actions cho diff M07. Luật và ngưỡng là heuristic thử nghiệm. Metadata tướng và lịch sử Fearless cần cho R08–R10, R12 được ghi ở [D45–D48](docs/DECISIONS.md#m07--09-12-2026). Gate M07 không phụ thuộc các nguồn này. Dừng ở M07.

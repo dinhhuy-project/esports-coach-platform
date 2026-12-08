@@ -1,0 +1,135 @@
+import "server-only";
+import type { Prisma, PrismaClient, TacticalRevision } from "@/generated/prisma/client";
+import { ApiError } from "@/lib/api";
+import { confirmationSchema } from "@/engines/lineup/types";
+import { reportSchema } from "@/engines/scouting/report";
+import { evaluateTactics } from "@/engines/tactics/evaluate";
+import { editsSchema, planSchema, type ConfirmedDraft } from "@/engines/tactics/types";
+import type { z } from "zod";
+import type { changeInput } from "./contracts";
+
+const missing = () => new ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ hoặc phiên bản chiến thuật.");
+const stale = () => new ApiError(409, "STALE_TACTICS", "Kế hoạch đã thay đổi. Hãy mở phiên bản mới nhất.");
+function view(row: TacticalRevision) {
+  const generated = planSchema.parse(row.generated);
+  if (generated.preparationId !== row.preparationId || generated.optionId !== row.optionId)
+    throw new ApiError(409, "INVALID_TACTICS", "Bằng chứng chiến thuật không khớp hồ sơ.");
+  return {
+    revision: row.revision,
+    createdAt: row.createdAt.toISOString(),
+    finalized: row.finalized,
+    generated,
+    edits: editsSchema.parse(row.edits),
+  };
+}
+export type TacticalView = ReturnType<typeof view>;
+
+export class TacticalService {
+  constructor(private db: PrismaClient) {}
+  async read(ownerId: string, preparationId: string, revision?: number) {
+    const prep = await this.db.matchupPreparation.findFirst({
+      where: { id: preparationId, ownerId },
+      select: {
+        teamId: true,
+        selectedId: true,
+        scoutingId: true,
+        tactics: {
+          where: { ownerId, ...(revision !== undefined && { revision }) },
+          orderBy: { revision: "desc" },
+          take: 1,
+        },
+      },
+    });
+    if (!prep || (revision !== undefined && !prep.tactics.length)) throw missing();
+    return {
+      teamId: prep.teamId,
+      selectedId: prep.selectedId,
+      scoutingId: prep.scoutingId,
+      plan: prep.tactics[0] ? view(prep.tactics[0]) : null,
+    };
+  }
+  private write(
+    ownerId: string,
+    preparationId: string,
+    expected: number,
+    action: (tx: Prisma.TransactionClient, current: TacticalRevision | null) => Promise<TacticalView>,
+  ) {
+    return this.db.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM matchup_preparations
+        WHERE id=${preparationId}::uuid AND owner_id=${ownerId}::uuid FOR UPDATE`;
+        if (!locked.length) throw missing();
+        const current = await tx.tacticalRevision.findFirst({
+          where: { preparationId, ownerId },
+          orderBy: { revision: "desc" },
+        });
+        if ((current?.revision ?? 0) !== expected) throw stale();
+        return action(tx, current);
+      },
+      { isolationLevel: "ReadCommitted", timeout: 30000 },
+    );
+  }
+  generate(ownerId: string, preparationId: string, expected: number, draft: ConfirmedDraft | null = null) {
+    return this.write(ownerId, preparationId, expected, async (tx, current) => {
+      const prep = await tx.matchupPreparation.findFirstOrThrow({
+        where: { id: preparationId, ownerId },
+        select: {
+          teamId: true,
+          opponentId: true,
+          confirmation: true,
+          selectedId: true,
+          scouting: { select: { id: true, evidence: true } },
+        },
+      });
+      if (!prep.confirmation || !prep.selectedId)
+        throw new ApiError(409, "LINEUP_REQUIRED", "Cần chốt đội hình trước khi lập chiến thuật.");
+      const lineup = confirmationSchema.parse(prep.confirmation);
+      if (
+        lineup.optionId !== prep.selectedId ||
+        lineup.preparationId !== preparationId ||
+        lineup.teamId !== prep.teamId ||
+        lineup.opponentId !== prep.opponentId
+      )
+        throw new ApiError(409, "INVALID_CONFIRMATION", "Bản chốt đội hình không khớp hồ sơ.");
+      const report = prep.scouting && {
+        id: prep.scouting.id,
+        report: reportSchema.parse(prep.scouting.evidence),
+      };
+      const prior = current && view(current).generated.home.composition;
+      const composition = draft ?? (prior?.stage === "CONFIRMED" ? prior.draft : null);
+      const generated = evaluateTactics(lineup, report, new Date().toISOString(), composition);
+      return view(
+        await tx.tacticalRevision.create({
+          data: {
+            preparationId,
+            ownerId,
+            optionId: prep.selectedId,
+            revision: expected + 1,
+            generated,
+            edits: { roles: {} },
+          },
+        }),
+      );
+    });
+  }
+  change(ownerId: string, preparationId: string, input: z.infer<typeof changeInput>) {
+    return this.write(ownerId, preparationId, input.expectedRevision, async (tx, current) => {
+      if (!current || current.finalized)
+        throw new ApiError(409, "TACTICS_NOT_EDITABLE", "Hãy tạo một bản chiến thuật mới để chỉnh sửa.");
+      const prior = view(current);
+      return view(
+        await tx.tacticalRevision.create({
+          data: {
+            preparationId,
+            ownerId,
+            optionId: current.optionId,
+            revision: current.revision + 1,
+            generated: prior.generated,
+            edits: input.action === "EDIT" ? editsSchema.parse(input.edits) : prior.edits,
+            finalized: input.action === "FINALIZE",
+          },
+        }),
+      );
+    });
+  }
+}
