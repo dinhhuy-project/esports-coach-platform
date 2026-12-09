@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { seedDemo } from "../../prisma/demo";
+import { seedScoutingDemo } from "../../prisma/scouting-demo";
 import { seedLineupDemo } from "../../prisma/lineup-demo";
 import { draftDemoChampions } from "../../prisma/fixtures/champions";
 import { testDatabaseUrl } from "../database";
@@ -28,9 +29,14 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
       (await post("/api/v1/drafts", { preparationId: crypto.randomUUID(), ownSide: "RED" })).status(),
     ).toBe(401);
     expect((await post("/api/v1/auth/login", { email, password })).status()).toBe(200);
-    const prep = (await (await post("/api/v1/preparations", { teamId: home.teamId })).json()).id;
+    const { opponentId } = await seedScoutingDemo(db, home.coachId);
+    const prep = (await (await post("/api/v1/preparations", { teamId: home.teamId, opponentId })).json()).id;
     const api = "/api/v1/preparations/" + prep;
     expect((await post("/api/v1/drafts", { preparationId: prep, ownSide: "RED" })).status()).toBe(409);
+    const report = await (
+      await post("/api/v1/opponents/" + opponentId + "/scout", { source: "DEMO" })
+    ).json();
+    expect((await post(api + "/scouting", { reportId: report.id })).ok()).toBe(true);
     await post(api + "/lineups", { source: "DEMO", expectedRevision: 0 });
     const option = (await (await page.request.get(api)).json()).options[0];
     expect((await post("/api/v1/lineups/" + option.id + "/confirm", { expectedRevision: 1 })).status()).toBe(
@@ -76,6 +82,24 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
       const kind = t[0] === "B" ? "Cấm" : "Chọn",
         side = t[1] === "B" ? "Xanh" : "Đỏ";
       await expect(title("Lượt " + (i + 1) + "/20 · " + kind + " · " + side)).toBeVisible();
+      if (i === 1 || i === 7) {
+        await expect(title(i === 1 ? "Must-Ban" : "Smart Pick")).toBeVisible();
+        await expect(page.locator(".advice-ranking li").first()).toBeVisible();
+        await page.locator(".advice-ranking summary").first().click();
+        await expect(page.getByText(/Kèo đối đầu · chưa có dữ liệu/).first()).toBeVisible();
+        if (i === 7) {
+          await page
+            .getByRole("region", { name: "Phân tích draft" })
+            .screenshot({ path: info.outputPath("smart-pick.png") });
+          await page
+            .getByRole("button", { name: /^Chọn gợi ý / })
+            .first()
+            .click();
+          await expect(title("Lượt 9/20 · Chọn · Đỏ")).toBeVisible();
+          await page.getByRole("button", { name: "Hoàn tác lượt cuối" }).click();
+          await expect(title("Lượt 8/20 · Chọn · Đỏ")).toBeVisible();
+        }
+      }
       if (i === 10) {
         await page.reload();
         await expect(title("Lượt 11/20 · Chọn · Xanh")).toBeVisible();
@@ -115,6 +139,24 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
     await page.screenshot({ path: info.outputPath("draft-mobile.png"), fullPage: true });
     await page.getByRole("link", { name: "Xem chiến thuật từ bản draft này" }).click();
     await expect(title("Tướng đã xác nhận theo vai trò")).toBeVisible();
+    await page.getByRole("link", { name: "Phiên bản hiện tại" }).click();
+    await page.getByRole("button", { name: "Lưu bản chuẩn bị cuối cùng" }).click();
+    await expect(title("Bản chuẩn bị trước trận")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".final-turns li")).toHaveCount(20);
+    await expect(page.locator(".role-tasks article")).toHaveCount(5);
+    await expect(page.getByText(/scouting-1.0.1/).last()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("final-mobile.png"), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await page.screenshot({ path: info.outputPath("final-desktop.png"), fullPage: true });
+    await page.emulateMedia({ media: "print" });
+    await expect(page.getByRole("button", { name: "In bản chuẩn bị", includeHidden: true })).toBeHidden();
+    await expect(page.locator(".squad aside")).toBeHidden();
+    expect(
+      (await page.pdf({ format: "A4", path: info.outputPath("preparation.pdf") })).subarray(0, 5).toString(),
+    ).toBe("%PDF-");
+    await page.emulateMedia({ media: "screen" });
     await page.goto("/coach/preparations/" + prep + "/drafts?draft=" + id);
     await page.getByRole("button", { name: "Nhân bản" }).click();
     await expect(title("Đã đủ 20 lượt")).toBeVisible();

@@ -1,0 +1,71 @@
+.final-prep table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.final-prep th,
+.final-prep td {
+  padding: 0.45em 0.25em;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.final-prep .final-turns {
+  columns: 2;
+  margin-top: 0.75em;
+}
+.final-turns li {
+  break-inside: avoid;
+}
+@media (max-width: 560px) {
+  .final-prep .final-turns {
+    columns: 1;
+  }
+  .final-prep table {
+    font-size: 0.8rem;
+  }
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body:has(.final-prep),
+  .squad:has(.final-prep) {
+    color-scheme: light;
+    background: white;
+    color: black;
+    display: block;
+  }
+  .squad:has(.final-prep) aside,
+  .final-prep .screen-only,
+  .final-prep a {
+    display: none;
+  }
+  .squad:has(.final-prep) main {
+    max-width: none;
+    padding: 0;
+  }
+  .squad .final-prep,
+  .squad .final-prep .stack,
+  .squad .final-prep .role-tasks {
+    display: block;
+  }
+  .squad .final-prep .panel {
+    border: 0;
+    padding: 0;
+    margin: 1em 0;
+  }
+  .squad .final-prep * {
+    background: transparent;
+    color: black;
+    box-shadow: none;
+  }
+  .final-prep h2,
+  .final-prep h3,
+  .final-prep summary {
+    break-after: avoid;
+  }
+  .final-prep tr,
+  .final-prep .role-tasks article {
+    break-inside: avoid;
+  }
+}

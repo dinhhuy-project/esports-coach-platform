@@ -215,3 +215,11 @@ Series dùng `match_series` và bảng `series_histories` với khóa chính (se
 | GET/PATCH `/drafts/:id` | Với Fearless, `series` trong kết quả gồm số ván, thể thức, revision lịch sử gốc, từng khóa có lý do, các ván còn thiếu và dấu hiệu mất hiệu lực. PATCH dùng revision riêng của draft. |
 
 Ghi theo thứ tự khóa series trước, sau đó mới tới draft hoặc hồ sơ khi cần. Ghi lịch sử và tăng revision ở cùng giao dịch. Đọc một draft cũ dựng lại theo đúng phiên bản đã gắn, rồi kiểm tra các lần thay đổi ván trước kể từ phiên bản đó. UI và API cho phép mở lịch sử cũ để đối chiếu. Khi draft mất hiệu lực, tạo draft mới ở trang series để dùng lịch sử hiện tại. [Quyết định D53–D56](DECISIONS.md#m09--09-12-2026)
+
+## Hợp đồng M10
+
+Draft Studio lấy starter và bể tướng từ bản xác nhận M05 của hồ sơ cùng HLV. Báo cáo M06 đã gắn vào hồ sơ đi qua cùng bộ lọc nguồn, patch và phiên bản như engine chiến thuật. Component tính lại gợi ý sau mỗi phản hồi draft đã ghi thành công. Engine thuần `draftAdvice` loại toàn bộ ID đã cấm, đã chọn và đã khóa trong series. Lệnh áp dụng gợi ý đi qua `PATCH /api/v1/drafts/:id` với revision và kiểm tra luật M08/M09.
+
+`PATCH /api/v1/preparations/:id/tactics` với `{action:"FINALIZE", expectedRevision}` trả revision mới. Khi có draft đã chốt, server đóng băng `generated.finalSheet`, giữ phân tích trong `generated.analysis` và giữ phần HLV chỉnh tại `edits`. Bản chiến thuật trước M10 tiếp tục được đọc qua schema có trường tùy chọn. Các dòng chiến thuật dùng trigger bất biến hiện có, không cần migration mới.
+
+`/coach/preparations/:id/final/:revision` chỉ hiển thị bản đã chốt có finalSheet và thuộc HLV đăng nhập. Trang gồm sơ đồ phân vai hai bên, dự bị, 20 lượt, bốn lớp, nguồn, phiên bản và thời điểm bằng chứng. Vai trò đối thủ có thể chưa xác định. Khi lịch sử Fearless đã đổi, trạng thái hiệu lực được kiểm tra riêng với nội dung đã đóng băng. [Quyết định D57–D61](DECISIONS.md#m10--10-12-2026)

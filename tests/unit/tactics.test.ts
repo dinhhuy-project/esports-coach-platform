@@ -91,7 +91,12 @@ it("preserves missing data, separates team from solo, and excludes incompatible 
   expect(missing.home.strengths).toEqual([]);
   expect(missing.home.weaknesses).toEqual([]);
   expect(missing.home.starters.TOP.profile).toBeNull();
-  expect(missing.strategy.primary).toMatchObject({ id: "BASE", confidence: "INSUFFICIENT", sample: null, fit: null });
+  expect(missing.strategy.primary).toMatchObject({
+    id: "BASE",
+    confidence: "INSUFFICIENT",
+    sample: null,
+    fit: null,
+  });
   expect(roles.every((r) => missing.tasks[r].condition && missing.tasks[r].fallback)).toBe(true);
   expect(evaluateTactics(lineup, scouting, asOf).opponent?.team.results.rate).toBeNull();
   const fresh = fixture();
@@ -170,4 +175,33 @@ it("requires observed same-role pair evidence and keeps signature suggestions in
     scoutingUse: "LEGACY_RIOT",
     strategy: { secondary: [] },
   });
+});
+
+it("adds Fearless pool depth only for comparable documented roles and actual unlocked alternatives", () => {
+  const { lineup, scouting } = fixture();
+  const member = lineup.members.find((m) => m.id === lineup.option.starters.TOP)!;
+  const pool = [86, 24, 19].map((id) => ({ id, name: String(id), games: 4 }));
+  Object.assign(member.profiles.TOP!, { sample: 12, championPool: pool });
+  const enemy = scouting.report.players
+    .find((p) => p.declaredRole === "TOP")!
+    .roles.find((r) => r.role === "TOP")!;
+  enemy.sample = 12;
+  enemy.threats = [{ ...enemy.threats[0], id: 86, games: 4 }];
+  const draft = confirmedDraftSchema.parse({
+    status: "CONFIRMED",
+    preparationId: lineup.preparationId,
+    optionId: lineup.optionId,
+    draftId: crypto.randomUUID(),
+    revision: 26,
+    own: { TOP: 86, JUNGLE: 19, MID: 1, ADC: 22, SUPPORT: 89 },
+    opponent: {},
+    opponentPicks: [3, 4, 5, 6, 7],
+  });
+  const catalog = pool.map((c) => ({ ...c, catalogVersion: "DEMO" }));
+  const run = (locks?: number[]) => evaluateTactics(lineup, scouting, asOf, draft, catalog, locks);
+  expect(run([]).tasks.TOP.action).toContain("R12");
+  expect(run([24]).tasks.TOP.action).not.toContain("R12");
+  expect(run().tasks.TOP.action).not.toContain("R12");
+  scouting.report.filters.source = "RIOT";
+  expect(run([]).tasks.TOP.action).not.toContain("R12");
 });

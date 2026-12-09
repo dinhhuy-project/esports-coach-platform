@@ -7,11 +7,13 @@ import type { Edits } from "@/engines/tactics/types";
 export function TacticalActions({
   id,
   revision,
+  hasDraft,
   finalized,
   edits,
 }: {
   id: string;
   revision: number;
+  hasDraft: boolean;
   finalized: boolean;
   edits: Edits;
 }) {
@@ -33,7 +35,10 @@ export function TacticalActions({
         ),
       });
       if (!response.ok) throw Error((await response.json()).error.message);
-      transition(() => router.refresh());
+      const saved = await response.json();
+      if (action === "FINALIZE" && hasDraft)
+        router.push("/coach/preparations/" + id + "/final/" + saved.revision);
+      else transition(() => router.refresh());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Chưa lưu được kế hoạch.");
     } finally {
@@ -85,7 +90,7 @@ export function TacticalActions({
       <div className="row">
         {revision > 0 && !finalized && (
           <button disabled={busy || pending || dirty} onClick={() => send("FINALIZE")}>
-            Chốt chiến thuật đã lưu
+            {hasDraft ? "Lưu bản chuẩn bị cuối cùng" : "Chốt chiến thuật đã lưu"}
           </button>
         )}
         <button disabled={busy || pending || dirty} onClick={() => send("GENERATE")}>

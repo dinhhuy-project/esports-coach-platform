@@ -117,3 +117,9 @@ Sau lượt 20, gán năm tướng đội nhà cho năm người đã chốt. Ch
 Từ **Draft Studio**, chọn **Thể thức series**, bấm **Tạo series Fearless**, rồi mở ván cần chuẩn bị. **Mở draft ván** tạo một kịch bản. Để ghi các tướng đã chơi, vào **Ghi nhận lượt chọn thực tế** tại ván vừa chơi, nhập năm tướng xanh, năm tướng đỏ và xác nhận. Ván sau hiển thị từng tướng bị khóa cùng số ván và bên đã sử dụng. Nếu thiếu ván trước, draft hiển thị **Chỉ mô phỏng**.
 
 Dùng **Hiệu chỉnh lượt chọn thực tế** khi cần sửa dữ liệu. Đọc tác động hiển thị trước khi lưu. Sau khi sửa, mở lại các ván sau để xác nhận lượt thực tế và tạo kịch bản với lịch sử mới. **Phiên bản lịch sử trước** mở lại bản cũ. Với bộ mẫu M08 đang có 20 tướng, chạy lại seed `--lineups` trên DB test như hướng dẫn ở mục đội hình để bổ sung đủ 60 tướng cho BO5. [Hợp đồng M09](docs/ARCHITECTURE.md#hợp-đồng-m09)
+
+## Gợi ý draft và bản chuẩn bị cuối cùng
+
+Trong **Draft Studio**, đến lượt đội nhà, mở **Phân tích draft** để xem **Must-Ban** ở lượt cấm hoặc **Smart Pick** ở lượt chọn. Mở **Cơ sở tính điểm** để xem trọng số, cỡ mẫu và phần dữ liệu còn thiếu. Độ phủ 10% nghĩa là gợi ý chỉ sử dụng được 10% trọng số. Bấm vào gợi ý sẽ ghi một lượt. HLV vẫn chọn vai trò trong phần phân vai.
+
+Sau khi chốt draft, mở **Xem chiến thuật từ bản draft này**, đối chiếu bốn lớp và vào **Phiên bản hiện tại**. Kiểm tra đúng kịch bản, lưu các chỉnh sửa của HLV rồi chọn **Lưu bản chuẩn bị cuối cùng**. Dùng **In bản chuẩn bị** để in hoặc lưu PDF từ trình duyệt. Liên kết theo phiên bản mở lại đúng bản đã lưu. [Hợp đồng M10](docs/ARCHITECTURE.md#hợp-đồng-m10)

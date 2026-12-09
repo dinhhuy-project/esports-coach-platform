@@ -4,90 +4,29 @@ import { confirmationSchema } from "@/engines/lineup/types";
 import { confirmedDraftSchema } from "@/engines/tactics/types";
 import { roles } from "@/config/player-analytics";
 import {
-  actionSchema,
-  assignmentsSchema,
   catalogSchema,
   DraftRuleError,
   initialDraft,
   otherSide,
   picked,
   reduceDraft,
-  restoreDraft,
   standardVersion,
   type DraftSide,
 } from "@/engines/draft/standard";
 import { selectDraftCatalog } from "@/engines/draft/catalog";
-import { bestOfSchema, fearlessContext, fearlessVersion, historySchema } from "@/engines/draft/fearless";
-import { changedHistory, draftSeries, lockSeries } from "@/modules/series/service";
+import { fearlessVersion } from "@/engines/draft/fearless";
+import { draftSeries, lockSeries } from "@/modules/series/service";
 import type { SeriesContext } from "@/modules/series/contracts";
+import { evaluateTactics } from "@/engines/tactics/evaluate";
+import { reportSchema } from "@/engines/scouting/report";
+import { adviceContext } from "@/engines/draft/advice";
 import { ApiError } from "@/lib/api";
 import { appendTacticalRevision } from "@/modules/tactics/service";
+import { findDraft, include, decode, missing } from "./stored";
+export type { DraftView } from "./stored";
 import type { ChangeDraft } from "./contracts";
 
 type Tx = Prisma.TransactionClient;
-const missing = () => new ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ hoặc bản draft.");
-const include = {
-  history: { select: { games: true } },
-  series: { select: { bestOf: true } },
-  actions: { orderBy: { sequence: "asc" } },
-} as const;
-type Stored = Prisma.DraftPlanGetPayload<{ include: typeof include }>;
-function decode(row: Stored, invalidated: Awaited<ReturnType<typeof changedHistory>> = null) {
-  const series =
-    row.series && row.history && row.seriesId && row.gameNumber && row.historyRevision !== null
-      ? {
-          id: row.seriesId,
-          bestOf: bestOfSchema.parse(row.series.bestOf),
-          gameNumber: row.gameNumber,
-          historyRevision: row.historyRevision,
-          invalidated,
-          ...fearlessContext(
-            bestOfSchema.parse(row.series.bestOf),
-            row.gameNumber,
-            historySchema.parse(row.history.games),
-          ),
-        }
-      : null;
-  if (
-    row.ruleset !== (series ? fearlessVersion : standardVersion) ||
-    row.actions.some((a, i) => a.sequence !== i + 1)
-  )
-    throw new ApiError(409, "INVALID_DRAFT", "Phiên bản luật hoặc lịch sử lượt không hợp lệ.");
-  const catalog = catalogSchema.parse(row.catalog);
-  const actions = row.actions.map(({ kind, side, championId }) =>
-    actionSchema.parse({ kind, side, championId }),
-  );
-  const excluded = new Set(series?.locks.map((l) => l.championId));
-  const state = restoreDraft(
-    actions,
-    assignmentsSchema.parse(row.assignments),
-    new Set(catalog.map((c) => c.id).filter((id) => !excluded.has(id))),
-  );
-  return {
-    id: row.id,
-    preparationId: row.preparationId,
-    optionId: row.optionId,
-    ruleset: row.ruleset,
-    series,
-    ownSide: row.ownSide,
-    revision: row.revision,
-    tacticalRevision: row.tacticalRevision,
-    catalog,
-    ...state,
-  };
-}
-export type DraftView = ReturnType<typeof decode>;
-
-async function findDraft(tx: Tx, ownerId: string, id: string, preparationId?: string) {
-  const row = await tx.draftPlan.findFirst({ where: { id, ownerId, preparationId }, include });
-  if (!row) throw missing();
-  return decode(
-    row,
-    row.seriesId && row.gameNumber && row.historyRevision !== null
-      ? await changedHistory(tx, row.seriesId, row.gameNumber, row.historyRevision)
-      : null,
-  );
-}
 async function catalogFor(tx: Tx, source: "DEMO" | "RIOT") {
   const rows = await tx.champion.findMany({
     select: { id: true, name: true, slug: true, catalogVersion: true },
@@ -116,6 +55,7 @@ export class DraftService {
             teamId: true,
             confirmation: true,
             selectedId: true,
+            scouting: { select: { id: true, evidence: true } },
             series: { select: { id: true, bestOf: true, createdAt: true }, orderBy: { createdAt: "desc" } },
             drafts: {
               where: { ownerId },
@@ -128,6 +68,19 @@ export class DraftService {
         const lineup = prep.confirmation ? confirmationSchema.parse(prep.confirmation) : null;
         return {
           teamId: prep.teamId,
+          advice:
+            draftId && lineup
+              ? adviceContext(
+                  evaluateTactics(
+                    lineup,
+                    prep.scouting && {
+                      id: prep.scouting.id,
+                      report: reportSchema.parse(prep.scouting.evidence),
+                    },
+                    new Date().toISOString(),
+                  ),
+                )
+              : null,
           series: prep.series.map((s) => ({ id: s.id, bestOf: s.bestOf })),
           source: lineup?.source,
           starters: lineup

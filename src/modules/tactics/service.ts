@@ -1,10 +1,13 @@
 import "server-only";
 import type { Prisma, PrismaClient, TacticalRevision } from "@/generated/prisma/client";
 import { staleComposition } from "@/modules/series/service";
+import { historySchema, fearlessContext, bestOfSchema } from "@/engines/draft/fearless";
+import { catalogSchema } from "@/engines/draft/standard";
+import { finalSheet } from "./final-sheet";
 import { ApiError } from "@/lib/api";
 import { confirmationSchema } from "@/engines/lineup/types";
 import { reportSchema } from "@/engines/scouting/report";
-import { evaluateTactics } from "@/engines/tactics/evaluate";
+import { annotateComposition, evaluateTactics } from "@/engines/tactics/evaluate";
 import { editsSchema, planSchema, type ConfirmedDraft } from "@/engines/tactics/types";
 import type { z } from "zod";
 import type { changeInput } from "./contracts";
@@ -62,7 +65,31 @@ export async function appendTacticalRevision(
     !draft &&
     !(await staleComposition(tx, ownerId, preparationId, prior.draft.draftId));
   const composition = draft ?? (reusable ? prior.draft : null);
-  const generated = evaluateTactics(lineup, report, new Date().toISOString(), composition);
+  const board =
+    composition &&
+    (await tx.draftPlan.findFirst({
+      where: { id: composition.draftId, ownerId, preparationId, optionId: prep.selectedId },
+      select: {
+        catalog: true,
+        gameNumber: true,
+        series: { select: { bestOf: true } },
+        history: { select: { games: true } },
+      },
+    }));
+  const generated = evaluateTactics(
+    lineup,
+    report,
+    new Date().toISOString(),
+    composition,
+    board ? catalogSchema.parse(board.catalog) : [],
+    board?.series && board.history && board.gameNumber
+      ? fearlessContext(
+          bestOfSchema.parse(board.series.bestOf),
+          board.gameNumber,
+          historySchema.parse(board.history.games),
+        ).locks.map((l) => l.championId)
+      : undefined,
+  );
   return view(
     await tx.tacticalRevision.create({
       data: {
@@ -100,7 +127,18 @@ export class TacticalService {
       composition?.stage === "CONFIRMED"
         ? await staleComposition(this.db, ownerId, preparationId, composition.draft.draftId)
         : null;
+    const latestFinal = await this.db.tacticalRevision.findFirst({
+      where: {
+        ownerId,
+        preparationId,
+        finalized: true,
+        generated: { path: ["finalSheet", "version"], equals: "preparation-1.0.0" },
+      },
+      orderBy: { revision: "desc" },
+      select: { revision: true },
+    });
     return {
+      latestFinalRevision: latestFinal?.revision ?? null,
       teamId: prep.teamId,
       selectedId: prep.selectedId,
       scoutingId: prep.scoutingId,
@@ -142,6 +180,17 @@ export class TacticalService {
       const c = prior.generated.home.composition;
       if (c.stage === "CONFIRMED" && (await staleComposition(tx, ownerId, preparationId, c.draft.draftId)))
         throw new ApiError(409, "INVALIDATED_DRAFT", "Draft nguồn đã mất hiệu lực. Hãy sinh kế hoạch mới.");
+      let generated = prior.generated;
+      if (input.action === "FINALIZE" && c.stage === "CONFIRMED") {
+        const sheet = await finalSheet(tx, ownerId, c.draft);
+        if (!generated.analysis)
+          generated = annotateComposition(
+            generated,
+            c.draft,
+            sheet.turns.map((t) => ({ id: t.championId, name: t.name, catalogVersion: t.catalogVersion })),
+          );
+        generated = { ...generated, finalSheet: sheet };
+      }
       return view(
         await tx.tacticalRevision.create({
           data: {
@@ -149,7 +198,7 @@ export class TacticalService {
             ownerId,
             optionId: current.optionId,
             revision: current.revision + 1,
-            generated: prior.generated,
+            generated,
             edits: input.action === "EDIT" ? editsSchema.parse(input.edits) : prior.edits,
             finalized: input.action === "FINALIZE",
           },

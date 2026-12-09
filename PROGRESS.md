@@ -14,11 +14,11 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M07 | VERIFIED | 54/54 unit, 37/37 integration, 14/14 E2E Chromium. Đã kiểm tra xung đột chiến lược, năm nhiệm vụ, quyền HLV, lưu đồng thời và nâng từ M06. [Nhật ký nghiệm thu](#m07--09-12-2026--four-layer-tactical-engine) |
 | M08 | VERIFIED | 58/58 unit, 39/39 integration, 15/15 E2E. Đã kiểm tra đủ 20 lượt, tranh chấp revision, clone, chốt kèm chiến thuật, nâng từ M07 và draft với catalog thật 173 tướng. [Nhật ký nghiệm thu](#m08--09-12-2026--standard-draft-studio) |
 | M09 | VERIFIED | 60/60 unit, 41/41 integration, 16/16 E2E Chromium. BO5 đạt 0/10/20/30/40 khóa theo lịch sử xác nhận. Đã kiểm tra hiệu chỉnh, quyền HLV và giữ nguyên bản Standard khi nâng từ M08. [Nhật ký nghiệm thu](#m09--09-12-2026--fearless-and-series) |
-| M10 | NOT_STARTED | — |
+| M10 | VERIFIED | 64/64 unit, 42/42 integration, 16/16 E2E Chromium. Đã xác minh đề xuất hợp lệ, dữ liệu thiếu, hiệu chỉnh Fearless và bản in đọc lại theo revision. [Nhật ký nghiệm thu](#m10--10-12-2026--smart-pick-must-ban-and-final-preparation) |
 | M11 | NOT_STARTED | — |
 
 ## Next action
-Đã nghiệm thu cục bộ M09. M10 là milestone kế tiếp, hiện ở `NOT_STARTED`. GitHub Actions gần nhất đã đối chiếu là của nền M08 tại `16399b5`. [GitHub Actions của commit M08](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48230140947)
+M10 đã nghiệm thu cục bộ trên nền M09 tại `4d8658b`. M11 là milestone tiếp theo và đang ở `NOT_STARTED`.
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -345,3 +345,24 @@ Các luồng series và BO5 trên dùng dữ liệu DEMO với dịch vụ và D
 | `eslint vitest.config.ts --max-warnings=0`, `npm run typecheck`, `git diff --check` | Exit 0. |
 
 Lần đối chiếu này chỉ sửa cấu hình chạy test. Kết quả production build và E2E ở trên thuộc lượt nghiệm thu trước.
+
+### M10 · 10-12-2026 · Smart Pick, Must-Ban and final preparation
+
+M10 bắt đầu từ checkout sạch ở `4d8658b`. M07 cung cấp bốn lớp chiến thuật, M08 cung cấp draft 20 lượt và bản chốt theo vai trò, M09 cung cấp khóa Fearless và lịch sử có phiên bản. Đã đối chiếu trạng thái VERIFIED cùng log M09 (60 unit, 41 integration, 16 E2E). M10 dùng PostgreSQL test riêng. Schema, lockfile và cấu hình triển khai không thay đổi.
+
+| Tiêu chí | Bằng chứng |
+|---|---|
+| M10.1 · Nhãn và dữ liệu thiếu | 12 tướng có nhãn biên tập phiên bản 16.24. Unit kiểm tra ID ngoài bộ nhãn, catalog khác patch, thành phần chỉ biết một phần và đối đầu thiếu dữ liệu. Với tướng chưa có nhãn nhưng có sáu trận ở vai trò, chỉ thành phần kinh nghiệm được tính trong ca kiểm thử, cho 60 điểm ở độ phủ 35%. |
+| M10.2 · Cấm/chọn hợp lệ | `tests/unit/draft-advice.test.ts` kiểm tra ID đã cấm, đã chọn, bị khóa Fearless và draft mất hiệu lực. Kiểm tra đổi phân vai Flex, chi phí cấm, sắp hạng và thiếu scouting. Trong ca Must-Ban, ứng viên có 65% trọng số khả dụng đạt 80 điểm trước chi phí, còn 64 sau khi trừ 16 điểm từ tỷ lệ dùng 8/10 trận của đội nhà. Chromium đã mở lý do, chọn theo gợi ý và hoàn tác trên bàn thật. |
+| M10.3 · Thành phần và nhiệm vụ | Khi xác nhận đủ phân vai, `evaluateTactics` lưu phân tích hai đội và bổ sung chỉ dẫn R08–R10/R12 khi có bằng chứng. Unit so sánh cỡ mẫu, nhãn, vai trò và các khóa thật của ván trước. Khi thiếu nhãn, giao diện hiển thị số tướng được bao phủ. |
+| M10.4 · Lưu và in | Integration mở đúng revision sau khi sinh chiến thuật mới và đổi tên đội. Đã thử quyền của HLV khác, hai lệnh chốt đồng thời, chuyển bản theo định dạng M09 sang một revision mới và mở lại bản có cảnh báo sau hiệu chỉnh Fearless. Test E2E tạo báo cáo scouting, chốt 20 lượt, gán đủ năm vai trò nhà, lưu bản cuối, tải lại và xuất PDF A4. |
+
+| Lệnh và thời điểm | Kết quả |
+|---|---|
+| `npm run typecheck`, `npm run lint`, `npm run build` · 09-12 | Cả ba exit 0 với Node 22.23.5 và npm 10.9.9. Bản build có trang động `/coach/preparations/[id]/final/[revision]`. |
+| `npm test`, `npm run test:integration` · 09-12 | 64/64 unit và 42/42 integration đạt, lần lượt 12 và 10 file. Integration chạy trên PostgreSQL 16 của dịch vụ test. Driver `pg` phát cảnh báo deprecation khi chạy một số truy vấn. |
+| `npm run test:e2e` · 09-12 | 16/16 Chromium đạt trên production build cục bộ. Playwright ghi `smart-pick.png`, `final-desktop.png`, `final-mobile.png` và `preparation.pdf` vào `test-results/draft-plays-reloads-assign-dc25e-cenario-on-the-studio-board/`. Thử in đã kiểm tra ẩn thanh điều hướng và nút in. |
+| Đọc các artifact · 10-12 | Playwright ghi nhận `passed` và danh sách lỗi rỗng. Đọc độc lập nội dung PDF bằng pypdf trên máy kiểm thử xác nhận bốn trang có nội dung, đủ số lượt 1–20, cầu thủ dự bị, tiêu đề bốn lớp và các chuỗi phiên bản. Ảnh desktop rộng 1280 px, mobile 390 px. |
+| `git diff --check` và quét khoảng trắng cuối dòng trong file mới · 10-12 | Đạt. |
+
+Các ca end-to-end dùng roster, scouting và lịch sử DEMO. Nhãn tướng và điểm phù hợp là heuristic chưa hiệu chuẩn. Chưa có dataset kèo đối đầu. Chưa chạy smoke tài khoản Riot hoặc GitHub Actions cho diff M10. Nếu cần thu hồi giao diện, giữ các revision chiến thuật đã lưu cùng bộ đọc finalSheet. [Quyết định D57–D61](docs/DECISIONS.md#m10--10-12-2026)

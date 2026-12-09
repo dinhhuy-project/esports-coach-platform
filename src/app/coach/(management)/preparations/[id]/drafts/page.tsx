@@ -69,7 +69,7 @@ export default async function DraftPage({
           {data.source ?? "Chưa chốt đội hình"}
         </p>
       </header>
-      {data.draft ? (
+      {data.draft && data.advice ? (
         <>
           <details className="panel">
             <summary>Kịch bản trong hồ sơ ({data.drafts.length})</summary>
@@ -78,6 +78,7 @@ export default async function DraftPage({
           <DraftBoard
             key={data.draft.id}
             initial={data.draft}
+            context={data.advice}
             starters={data.starters}
             demo={data.source === "DEMO"}
           />

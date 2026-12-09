@@ -161,3 +161,53 @@ it("uses actuals from both sides for all turns, invalidates dependent confirmed 
   );
   expect((await drafts.create(owner, prep, "RED", context(s, 3))).series?.missingGames).toEqual([2]);
 }, 20000);
+
+it("preserves the final Fearless sheet and its original lock reasons after a correction", async () => {
+  let s = await series.create(owner, another, 3);
+  s = await series.record(owner, s.id, 1, input(s, 0));
+  let d = await drafts.create(owner, another, "BLUE", context(s, 2));
+  for (const [i, turn] of standardTurns.entries())
+    d = await drafts.change(owner, d.id, {
+      expectedRevision: d.revision,
+      command: { type: "PLAY", action: { ...turn, championId: s.catalog[i + 10].id } },
+    });
+  const ids = picked(d.actions, "BLUE");
+  for (const [i, role] of roles.entries())
+    d = await drafts.change(owner, d.id, {
+      expectedRevision: d.revision,
+      command: { type: "ASSIGN", side: "BLUE", role, championId: ids[i] },
+    });
+  d = await drafts.change(owner, d.id, { expectedRevision: d.revision, command: { type: "CONFIRM" } });
+  // Shape stored by M09, before composition analysis existed.
+  const original = (await tactics.read(owner, another, d.tacticalRevision!)).plan!;
+  const legacy = { ...original.generated, version: "tactics-1.0.0" };
+  delete legacy.analysis;
+  await db.tacticalRevision.create({
+    data: {
+      ownerId: owner,
+      preparationId: another,
+      optionId: d.optionId,
+      generated: legacy,
+      edits: { roles: {} },
+      revision: original.revision + 1,
+    },
+  });
+  const save = () =>
+    tactics.change(owner, another, { expectedRevision: original.revision + 1, action: "FINALIZE" });
+  const writes = await Promise.allSettled([save(), save()]);
+  expect(writes.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(writes.find((r) => r.status === "rejected")).toMatchObject({ reason: { code: "STALE_TACTICS" } });
+  const saved = (await tactics.read(owner, another)).plan!;
+  expect(saved.generated.analysis?.own.picked).toBe(5);
+  expect(saved.generated.finalSheet?.series).toMatchObject({
+    game: 2,
+    historyRevision: 1,
+    locks: d.series?.locks,
+  });
+  await series.record(owner, s.id, 1, input(s, 30, true));
+  expect(await tactics.read(owner, another, saved.revision)).toMatchObject({
+    plan: saved,
+    invalidated: { changedGame: 1 },
+  });
+  expect((await tactics.read(owner, another, original.revision + 1)).plan?.generated).toEqual(legacy);
+}, 20000);

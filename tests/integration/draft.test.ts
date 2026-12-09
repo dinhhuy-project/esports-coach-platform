@@ -113,6 +113,31 @@ it("persists true pick order, atomically refreshes tactics with unknown enemy ro
   await expect(
     db.draftAction.delete({ where: { draftId_sequence: { draftId: draft.id, sequence: 20 } } }),
   ).rejects.toThrow();
+  const edits = { strategy: "Giữ tầm nhìn ở sông.", roles: { TOP: "Đón đợt lính đầu." } };
+  const edited = await tactics.change(owner, prepId, {
+    expectedRevision: snapshot.revision,
+    action: "EDIT",
+    edits,
+  });
+  const saved = await tactics.change(owner, prepId, {
+    expectedRevision: edited.revision,
+    action: "FINALIZE",
+  });
+  expect(saved.generated.finalSheet).toMatchObject({
+    draftId: draft.id,
+    ownSide: "RED",
+    assignments: draft.assignments,
+    turns: draft.actions,
+    team: "Đội DEMO",
+    series: null,
+  });
+  expect(saved.generated.analysis?.own.assigned).toEqual(roles);
+  expect(saved.edits).toEqual(edits);
+  await expect(tactics.read(other, prepId, saved.revision)).rejects.toMatchObject({ status: 404 });
+  await tactics.generate(owner, prepId, saved.revision);
+  expect((await tactics.read(owner, prepId)).latestFinalRevision).toBe(saved.revision);
+  await db.team.update({ where: { id: teamId }, data: { name: "Đội đổi tên" } });
+  expect((await tactics.read(owner, prepId, saved.revision)).plan).toEqual(saved);
   const clone = await drafts.change(owner, draft.id, {
     expectedRevision: draft.revision,
     command: { type: "CLONE" },

@@ -10,6 +10,8 @@ import {
   type RuleMatch,
   type TacticalPlan,
 } from "./types";
+import { analyzeComposition, composition } from "@/engines/draft/composition";
+import type { CatalogEntry } from "@/config/draft-advice";
 import { roleActions, rules, thresholds as t } from "./rules";
 
 const levels = ["INSUFFICIENT", "LOW", "MEDIUM", "HIGH"] as const;
@@ -22,6 +24,8 @@ export function evaluateTactics(
   scouting: ScoutInput | null,
   generatedAt: string,
   draft: ConfirmedDraft | null = null,
+  catalog: CatalogEntry[] = [],
+  previousLocks?: number[],
 ): TacticalPlan {
   const assignments = new Set([...Object.values(lineup.option.starters), lineup.option.bench]);
   if (
@@ -236,7 +240,7 @@ export function evaluateTactics(
     confidence: "INSUFFICIENT",
     evidence: ["Chưa có bộ tín hiệu đạt ngưỡng của một luật chiến lược."],
   };
-  return planSchema.parse({
+  const plan = planSchema.parse({
     version: tacticsVersion,
     generatedAt,
     preparationId: lineup.preparationId,
@@ -274,4 +278,62 @@ export function evaluateTactics(
       fallback: primary.fallback,
     })),
   });
+  return draft ? annotateComposition(plan, draft, catalog, previousLocks) : plan;
+}
+
+export function annotateComposition(
+  plan: TacticalPlan,
+  draft: ConfirmedDraft,
+  catalog: CatalogEntry[],
+  previousLocks?: number[],
+): TacticalPlan {
+  const analysis = analyzeComposition(
+    composition(Object.values(draft.own), draft.own, catalog),
+    composition(draft.opponentPicks ?? Object.values(draft.opponent), draft.opponent, catalog),
+  );
+  if (previousLocks && plan.scoutingUse === "COMPARABLE" && plan.opponent) {
+    const blocked = new Set(previousLocks);
+    const available = new Set(catalog.map((c) => c.id).filter((id) => !blocked.has(id)));
+    const depth = (pool: { id: number; games: number }[]) =>
+      pool.filter((c) => c.games >= 3 && available.has(c.id)).length;
+    for (const role of roles) {
+      const home = plan.home.starters[role].profile;
+      const opponents = plan.opponent.players.filter((p) => p.declaredRole === role);
+      if (!home?.championPool || home.sample < 10 || opponents.length !== 1) continue;
+      const other = opponents[0].roles.find((r) => r.role === role);
+      if (!other || other.sample < 10) continue;
+      const ownDepth = depth(home.championPool),
+        enemyDepth = depth(other.threats);
+      if (enemyDepth > 0 && ownDepth >= enemyDepth + 2)
+        analysis.notes.push({
+          id: "R12",
+          role,
+          text:
+            role +
+            " · Trước ván, có " +
+            ownDepth +
+            " tướng còn dùng được đã chơi từ 3 trận trong " +
+            home.sample +
+            " trận Solo/Duo. " +
+            opponents[0].name +
+            " có " +
+            enemyDepth +
+            " trong " +
+            other.sample +
+            " trận cùng vai trò. Có thể giữ lựa chọn linh hoạt khi chuẩn bị kịch bản.",
+        });
+    }
+  }
+  return {
+    ...plan,
+    version: tacticsVersion,
+    analysis,
+    tasks: byKey(roles, (role) => ({
+      ...plan.tasks[role],
+      action: [
+        plan.tasks[role].action,
+        ...analysis.notes.filter((n) => n.role === role).map((n) => n.id + " · " + n.text),
+      ].join(" "),
+    })),
+  };
 }

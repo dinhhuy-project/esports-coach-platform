@@ -14,6 +14,9 @@ import {
 } from "@/engines/draft/standard";
 import type { DraftView } from "@/modules/drafts/service";
 
+import { AdvicePanel } from "./advice";
+import type { AdviceContext } from "@/engines/draft/advice";
+import { championTag } from "@/config/draft-advice";
 import { draftDemoChampions } from "@/config/demo-champions";
 const localPortraits = new Set<number>(draftDemoChampions.map(([id]) => id));
 const sideName = { BLUE: "Xanh", RED: "Đỏ" };
@@ -128,11 +131,13 @@ function ChampionSlots({
 
 export function DraftBoard({
   initial,
+  context,
   starters,
   demo,
 }: {
   demo: boolean;
   initial: DraftView;
+  context: AdviceContext;
   starters: { role: Role; id: string; name: string }[];
 }) {
   const router = useRouter();
@@ -344,6 +349,7 @@ export function DraftBoard({
                   <Portrait champion={c} demo={demo} />
                   <span>
                     {c.name}
+                    {!championTag(c) && <small>Chưa có nhãn</small>}
                     {(prior || lock) && <small>{label}</small>}
                   </span>
                 </button>
@@ -353,6 +359,14 @@ export function DraftBoard({
           {!visible.length && <p>Không có tướng khớp bộ lọc.</p>}
         </section>
       )}
+      <AdvicePanel
+        draft={draft}
+        context={context}
+        busy={busy}
+        onPlay={(championId) => {
+          if (turn) void change({ type: "PLAY", action: { ...turn, championId } });
+        }}
+      />
       <details className="panel">
         <summary>Lịch sử cấm/chọn ({actions.length}/20)</summary>
         {actions.length ? (
