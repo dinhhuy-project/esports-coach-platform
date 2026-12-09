@@ -12,13 +12,13 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M05 | VERIFIED | 40/40 unit, 24/24 integration, 12/12 E2E Chromium. Kiểm tra 15 cặp, tối đa 720 đội hình, khóa vị trí, quyền của hai HLV, xác nhận đồng thời và đọc lại bản đã chốt. [Nhật ký nghiệm thu](#m05--08-12-2026) |
 | M06 | VERIFIED | 44/44 unit, 27/27 integration, 13/13 E2E Chromium. Mẫu cá nhân Solo/Duo và mẫu đội Flex được kiểm tra riêng. Đã xác minh quyền HLV và bản báo cáo đã chốt trên PostgreSQL test. [Nhật ký nghiệm thu](#m06--08-12-2026) |
 | M07 | VERIFIED | 54/54 unit, 37/37 integration, 14/14 E2E Chromium. Đã kiểm tra xung đột chiến lược, năm nhiệm vụ, quyền HLV, lưu đồng thời và nâng từ M06. [Nhật ký nghiệm thu](#m07--09-12-2026--four-layer-tactical-engine) |
-| M08 | NOT_STARTED | — |
+| M08 | VERIFIED | 58/58 unit, 39/39 integration, 15/15 E2E. Đã kiểm tra đủ 20 lượt, tranh chấp revision, clone, chốt kèm chiến thuật, nâng từ M07 và draft với catalog thật 173 tướng. [Nhật ký nghiệm thu](#m08--09-12-2026--standard-draft-studio) |
 | M09 | NOT_STARTED | — |
 | M10 | NOT_STARTED | — |
 | M11 | NOT_STARTED | — |
 
 ## Next action
-M07 đã nghiệm thu cục bộ. M08 là milestone kế tiếp trong lộ trình và vẫn ở `NOT_STARTED`. CI đã xác nhận commit nền M01–M06. [Workflow thành công trên `c64b064`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48063042727)
+M08 đã nghiệm thu cục bộ. M09 là milestone kế tiếp và vẫn ở `NOT_STARTED`. GitHub Actions đã xác nhận commit nền M07. [Workflow thành công trên `7b5de1c`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48187484434)
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -285,3 +285,27 @@ Các lượt kiểm tra trên dùng adapter Riot giả lập và dữ liệu tes
 | `git diff --check`, kiểm tra khoảng trắng cuối dòng ở 14 file mới | Đạt. |
 
 Các ca M07 dùng fixture và dịch vụ ứng dụng thật trên PostgreSQL test. Chưa chạy smoke Riot trực tiếp hoặc GitHub Actions cho diff M07. Luật và ngưỡng là heuristic thử nghiệm. Metadata tướng và lịch sử Fearless cần cho R08–R10, R12 được ghi ở [D45–D48](docs/DECISIONS.md#m07--09-12-2026). Gate M07 không phụ thuộc các nguồn này. Dừng ở M07.
+
+### M08 · 09-12-2026 · Standard Draft Studio
+
+**Phụ thuộc.** Checkout sạch tại `7b5de1c`. Đã kiểm tra Foundation checks của chính SHA này thành công. M07 cung cấp đội hình xác nhận và phiên bản chiến thuật, M03 có catalog theo ID. Đã dùng Node 22.23.5 theo `.nvmrc`, npm 10.9.9 và PostgreSQL 16 trên dịch vụ test cục bộ. [GitHub Actions của M07](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48187484434)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| M08.1 · Bộ luật | `src/engines/draft` tái lập lượt kế tiếp từ lịch sử. Unit đối chiếu một bảng 20 lượt độc lập, thử sai bên/sai hành động ở từng lượt, mọi tướng đã dùng, ID ngoài catalog và lượt thứ 21. Bao phủ cả đổi chỗ, undo, reset, clone, vai trò đối thủ chưa biết và quy tắc chọn phiên bản catalog. |
+| M08.2 · Ghi và chốt | `src/modules/drafts`, các route `/api/v1/drafts` và hai bảng mới lưu bên nhà, bộ luật, catalog, lượt và phân vai. Hai yêu cầu đồng thời chỉ ghi một lượt. Xác nhận đồng thời chỉ sinh một phiên bản chiến thuật. Integration kiểm tra hai HLV, draft lồng sai hồ sơ, lịch sử M07 cũ, bản chốt chống sửa và reset bản nhân độc lập. |
+| M08.3 · Giao diện | Chromium tạo bên đỏ từ hồ sơ chiến thuật, tìm và lọc tướng, hoàn tác, thực hiện đủ 20 lượt, tải lại giữa draft, gán năm tướng nhà theo thứ tự khác thứ tự chọn và để trống vai trò đối thủ. Sau khi chốt, mở lại chiến thuật theo revision rồi nhân bản và đặt lại. Ảnh `draft-desktop.png` (1280 px) và `draft-mobile.png` (390 px) ở `test-results/`. Cả hai chiều rộng đều được kiểm tra tràn ngang. |
+
+**Migration và dữ liệu cũ.** `npm run db:generate` sinh client 7.10.1. `prisma migrate deploy --config prisma.test.config.ts` áp dụng migration thứ tám. `prisma migrate diff --config prisma.test.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code` báo không có chênh lệch. Trên hai DB tạm riêng ở loopback 55433, đã chạy đủ tám migration từ DB trống, rồi thử đường nâng từ bảy migration M07 với một đội hình và hai phiên bản chiến thuật (gồm một bản đã chốt). Sau nâng và sau khi tạo draft 20 tướng, ID đội hình, revision, trạng thái chốt và checksum JSON xác nhận/chiến thuật/chỉnh sửa vẫn khớp. Đã thử thêm với seed thật tại `7b5de1c` chỉ có 10 tướng. Chạy lại seed M08 trên DB tạm bổ sung đủ 20 tướng và giữ đúng sáu cầu thủ. Đã dọn các DB tạm sau mỗi lượt.
+
+| Lệnh trên bản bàn giao | Kết quả |
+|---|---|
+| `npm run lint`, `npm run typecheck`, `npm run build` | Exit 0. Đã sửa import thừa và kiểu đầu vào fixture theo hợp đồng đội hình hiện có. |
+| `npm test` | 58/58 unit đạt. |
+| `npm run test:integration` | 39/39 integration đạt trên `esports_coach_test`. |
+| `npm run test:e2e` | 15/15 đạt trên Chromium với production build cục bộ. Lượt đầu vướng bộ chọn nhãn của Playwright ở thao tác lọc. Đã dùng đúng tên truy cập của combobox, chạy lại ca riêng rồi chạy lại toàn bộ. |
+| `git diff --check` | Đạt. |
+
+**Kiểm tra danh mục thật và giao dịch.** Trên DB tạm, tạo hồ sơ nguồn RIOT với đội hình fixture. Khi chỉ có danh mục DEMO, dịch vụ từ chối mở draft RIOT. Gọi luồng M03 để lấy catalog vi_VN thật từ Data Dragon 16.24.1, mở draft dùng đủ 173 tướng và đi hết 20 lượt. Bản DEMO đã lưu trước khi cập nhật giữ nguyên toàn bộ catalog. Đã ép lần ghi chốt cuối thất bại bằng trigger trên DB tạm, xác nhận revision draft giữ nguyên và hồ sơ chưa có dòng chiến thuật mới. Sau khi gỡ trigger, gửi lại cùng revision thành công và tạo đúng một dòng. Lần thử gây lỗi đầu bị dừng ở bước tạo trigger của công cụ kiểm thử. Kết quả rollback trên đến từ lượt chạy lại, đã tạo trigger thành công.
+
+Đã đối chiếu 20 ID của fixture với catalog Data Dragon 16.24.1 và tải đúng 20 ảnh PNG 128 × 128 từ CDN Riot. Luồng trình duyệt dùng dữ liệu DEMO. Kiểm tra catalog thật chỉ gọi CDN công khai. Chưa chạy smoke tài khoản Riot hoặc GitHub Actions cho thay đổi M08. Khi cần thu hồi giao diện M08, giữ các bảng và bộ đọc snapshot hỗ trợ vai trò đối thủ chưa biết để tiếp tục mở được chiến thuật đã sinh. M09 vẫn ở `NOT_STARTED`. [Quyết định D49–D52](docs/DECISIONS.md#m08--09-12-2026)

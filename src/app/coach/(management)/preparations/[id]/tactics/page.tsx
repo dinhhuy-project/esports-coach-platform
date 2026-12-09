@@ -61,6 +61,11 @@ function Layers({ view }: { view: TacticalView }) {
             ? "Bể tướng tiềm năng trước draft"
             : "Tướng đã xác nhận theo vai trò"}
         </h3>
+        {h.composition.stage === "CONFIRMED" && h.composition.draft.opponentPicks && (
+          <p>Tướng đối thủ đã chọn · {h.composition.draft.opponentPicks.map(id => "#" + id).join(", ")} ·{" "}
+            <Link href={"/coach/preparations/" + p.preparationId + "/drafts?draft=" + h.composition.draft.draftId}>Xem bản cấm/chọn đã chốt</Link>
+          </p>
+        )}
         {roles.map((r) => {
           const m = h.starters[r],
             e = m.profile;
@@ -73,8 +78,8 @@ function Layers({ view }: { view: TacticalView }) {
                 {h.composition.stage === "CONFIRMED"
                   ? "Tướng đã chọn · nhà #" +
                     h.composition.draft.own[r] +
-                    " · đối thủ #" +
-                    h.composition.draft.opponent[r]
+                    " · đối thủ " +
+                    (h.composition.draft.opponent[r] ? "#" + h.composition.draft.opponent[r] : "chưa rõ vai trò")
                   : e?.championPool?.length
                     ? e.championPool.map((c) => c.name + " (" + c.games + ")").join(", ")
                     : "Bản chốt chưa có mẫu tướng."}
@@ -238,6 +243,7 @@ export default async function TacticsPage({
       <header>
         <Link href={"/coach/teams/" + data.teamId + "/lineups?prep=" + id}>← Hồ sơ đội hình</Link>
         <h1>Kế hoạch chiến thuật</h1>
+        {data.selectedId && <Link href={"/coach/preparations/" + id + "/drafts"}>Mở Draft Studio</Link>}
       </header>
       {p && (
         <>

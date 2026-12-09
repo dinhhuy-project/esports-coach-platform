@@ -105,3 +105,9 @@ Trên DB test đã migrate và được cấu hình tài khoản DEMO, chạy `n
 Mở **Đội nhà → Phối hợp và đội hình**, chọn hồ sơ chuẩn bị và xác nhận năm người xuất phát. Nếu đã có báo cáo đối thủ, chốt báo cáo vào cùng hồ sơ. Mở **Kế hoạch chiến thuật → Sinh chiến thuật** để xem bằng chứng đội nhà, đối thủ, hướng chính và nhiệm vụ cho từng vai trò.
 
 Trong **Chỉnh chỉ dẫn của HLV**, nhập chiến lược hoặc hướng dẫn riêng theo vai trò, bấm **Lưu chỉnh sửa** rồi **Chốt chiến thuật đã lưu**. **Phiên bản trước** mở lại đúng nội dung từng lần lưu. Có thể sinh bản mới khi có thêm báo cáo. Giao diện giữ riêng nội dung hệ thống và phần HLV chọn. [Quy tắc và giới hạn bằng chứng](docs/DECISIONS.md#m07--09-12-2026)
+
+## Draft Standard
+
+Mở **Đội nhà → Phối hợp và đội hình**, chọn hồ sơ có đội hình đã chốt, rồi vào **Kế hoạch chiến thuật → Mở Draft Studio**. Chọn bên nhà và tạo kịch bản. Bản Standard dùng 20 lượt cấm/chọn theo A08. Mỗi lượt và mỗi lần phân vai được lưu ngay. Mở **Kịch bản trong hồ sơ** để chuyển giữa các bản.
+
+Sau lượt 20, gán năm tướng đội nhà cho năm người đã chốt. Chọn một tướng đang gán cho vai trò khác để đổi chỗ. Có thể để trống vai trò đối thủ. **Chốt draft** lưu kịch bản và tạo một phiên bản chiến thuật từ đúng lượt chọn. **Nhân bản** mở một bản có thể chỉnh tiếp. Với hồ sơ DEMO cũ, chạy lại seed `--lineups` trên DB test như hướng dẫn phía trên để bổ sung danh mục 20 tướng. [Hợp đồng Draft Standard](docs/ARCHITECTURE.md#hợp-đồng-m08)

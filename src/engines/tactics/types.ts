@@ -16,9 +16,15 @@ export const confirmedDraftSchema = z
     draftId: z.uuid(),
     revision: z.number().int().positive(),
     own: picks,
-    opponent: picks,
+    opponent: z.partialRecord(z.enum(roles), z.number().int().positive()),
+    opponentPicks: z.array(z.number().int().positive()).length(5).optional(),
   })
-  .refine((d) => new Set([...Object.values(d.own), ...Object.values(d.opponent)]).size === 10);
+  .refine((d) => {
+    const assigned = Object.values(d.opponent);
+    const selected = d.opponentPicks ?? assigned;
+    return new Set(assigned).size === assigned.length && assigned.every(id => selected.includes(id))
+      && new Set([...Object.values(d.own), ...selected]).size === 10 && selected.length === 5;
+  });
 export type ConfirmedDraft = z.infer<typeof confirmedDraftSchema>;
 
 const count = z.number().int().nonnegative();

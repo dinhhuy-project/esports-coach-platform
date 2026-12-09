@@ -24,6 +24,54 @@ function view(row: TacticalRevision) {
 }
 export type TacticalView = ReturnType<typeof view>;
 
+export async function appendTacticalRevision(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  preparationId: string,
+  current: TacticalRevision | null,
+  draft: ConfirmedDraft | null,
+) {
+  const prep = await tx.matchupPreparation.findFirstOrThrow({
+    where: { id: preparationId, ownerId },
+    select: {
+      teamId: true,
+      opponentId: true,
+      confirmation: true,
+      selectedId: true,
+      scouting: { select: { id: true, evidence: true } },
+    },
+  });
+  if (!prep.confirmation || !prep.selectedId)
+    throw new ApiError(409, "LINEUP_REQUIRED", "Cần chốt đội hình trước khi lập chiến thuật.");
+  const lineup = confirmationSchema.parse(prep.confirmation);
+  if (
+    lineup.optionId !== prep.selectedId ||
+    lineup.preparationId !== preparationId ||
+    lineup.teamId !== prep.teamId ||
+    lineup.opponentId !== prep.opponentId
+  )
+    throw new ApiError(409, "INVALID_CONFIRMATION", "Bản chốt đội hình không khớp hồ sơ.");
+  const report = prep.scouting && {
+    id: prep.scouting.id,
+    report: reportSchema.parse(prep.scouting.evidence),
+  };
+  const prior = current && view(current).generated.home.composition;
+  const composition = draft ?? (prior?.stage === "CONFIRMED" ? prior.draft : null);
+  const generated = evaluateTactics(lineup, report, new Date().toISOString(), composition);
+  return view(
+    await tx.tacticalRevision.create({
+      data: {
+        preparationId,
+        ownerId,
+        optionId: prep.selectedId,
+        revision: (current?.revision ?? 0) + 1,
+        generated,
+        edits: { roles: {} },
+      },
+    }),
+  );
+}
+
 export class TacticalService {
   constructor(private db: PrismaClient) {}
   async read(ownerId: string, preparationId: string, revision?: number) {
@@ -71,45 +119,7 @@ export class TacticalService {
   }
   generate(ownerId: string, preparationId: string, expected: number, draft: ConfirmedDraft | null = null) {
     return this.write(ownerId, preparationId, expected, async (tx, current) => {
-      const prep = await tx.matchupPreparation.findFirstOrThrow({
-        where: { id: preparationId, ownerId },
-        select: {
-          teamId: true,
-          opponentId: true,
-          confirmation: true,
-          selectedId: true,
-          scouting: { select: { id: true, evidence: true } },
-        },
-      });
-      if (!prep.confirmation || !prep.selectedId)
-        throw new ApiError(409, "LINEUP_REQUIRED", "Cần chốt đội hình trước khi lập chiến thuật.");
-      const lineup = confirmationSchema.parse(prep.confirmation);
-      if (
-        lineup.optionId !== prep.selectedId ||
-        lineup.preparationId !== preparationId ||
-        lineup.teamId !== prep.teamId ||
-        lineup.opponentId !== prep.opponentId
-      )
-        throw new ApiError(409, "INVALID_CONFIRMATION", "Bản chốt đội hình không khớp hồ sơ.");
-      const report = prep.scouting && {
-        id: prep.scouting.id,
-        report: reportSchema.parse(prep.scouting.evidence),
-      };
-      const prior = current && view(current).generated.home.composition;
-      const composition = draft ?? (prior?.stage === "CONFIRMED" ? prior.draft : null);
-      const generated = evaluateTactics(lineup, report, new Date().toISOString(), composition);
-      return view(
-        await tx.tacticalRevision.create({
-          data: {
-            preparationId,
-            ownerId,
-            optionId: prep.selectedId,
-            revision: expected + 1,
-            generated,
-            edits: { roles: {} },
-          },
-        }),
-      );
+      return appendTacticalRevision(tx, ownerId, preparationId, current, draft);
     });
   }
   change(ownerId: string, preparationId: string, input: z.infer<typeof changeInput>) {

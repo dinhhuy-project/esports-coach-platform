@@ -1,6 +1,6 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { roles, type Role } from "../src/config/player-analytics";
-import { demoChampions, insertDemoChampions } from "./fixtures/champions";
+import { demoChampions, draftDemoChampions, insertDemoChampions } from "./fixtures/champions";
 import { analyticsGame } from "./fixtures/player-analytics";
 
 const players = ["An", "Bảo", "Chi", "Duy", "Hà", "Minh"];
@@ -12,6 +12,7 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
       >`SELECT t.id FROM teams t JOIN users u ON u.id=t.owner_id WHERE t.id=${teamId}::uuid
       AND t.owner_id=${ownerId}::uuid AND t.kind='HOME' AND u.is_demo FOR UPDATE OF t`;
       if (!team.length) throw new Error("Cần đội nhà DEMO.");
+      await insertDemoChampions(tx, draftDemoChampions);
       const marks = players.map((_, i) => "DEMO-M05-" + i);
       const existing = await tx.player.findMany({
         where: { ownerId, puuid: { in: marks } },
@@ -54,7 +55,6 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
         });
         ids.push(p.id);
       }
-      await insertDemoChampions(tx, demoChampions);
       const anchor = new Date().toISOString();
       for (let i = 0; i < 12; i++) {
         const g = analyticsGame(i, "TOP", anchor);

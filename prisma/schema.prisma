@@ -157,6 +157,7 @@ model Champion {
   name           String
   catalogVersion String             @map("catalog_version")
   participants   MatchParticipant[]
+  draftActions   DraftAction[]
 
   @@map("champions")
 }
@@ -276,6 +277,7 @@ model MatchupPreparation {
   selected     LineupOption?  @relation("SelectedOption", fields: [selectedId, id, ownerId], references: [id, preparationId, ownerId], onDelete: NoAction, onUpdate: Restrict)
 
   tactics TacticalRevision[]
+  drafts  DraftPlan[]
 
   @@unique([id, ownerId, selectedId])
   @@unique([id, ownerId])
@@ -294,8 +296,42 @@ model TacticalRevision {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   preparation   MatchupPreparation @relation(fields: [preparationId,ownerId,optionId], references: [id,ownerId,selectedId], onDelete: Restrict, onUpdate: Restrict)
 
+  confirmedDrafts DraftPlan[]
+
   @@id([preparationId, revision])
   @@map("tactical_revisions")
+}
+
+model DraftPlan {
+  id String @id @default(uuid()) @db.Uuid
+  preparationId String @map("preparation_id") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  optionId String @map("option_id") @db.Uuid
+  ownSide Side @map("own_side")
+  ruleset String
+  revision Int @default(0)
+  assignments Json
+  catalog Json
+  tacticalRevision Int? @map("tactical_revision")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  preparation MatchupPreparation @relation(fields: [preparationId,ownerId,optionId], references: [id,ownerId,selectedId], onDelete: Restrict, onUpdate: Restrict)
+  tactics TacticalRevision? @relation(fields: [preparationId,tacticalRevision], references: [preparationId,revision], onDelete: Restrict, onUpdate: Restrict)
+  actions DraftAction[]
+  @@index([preparationId,createdAt])
+  @@map("draft_plans")
+}
+
+model DraftAction {
+  draftId String @map("draft_id") @db.Uuid
+  sequence Int
+  kind String
+  side Side
+  championId Int @map("champion_id")
+  draft DraftPlan @relation(fields: [draftId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  champion Champion @relation(fields: [championId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  @@id([draftId, sequence])
+  @@unique([draftId,championId])
+  @@map("draft_actions")
 }
 
 model ScoutingReport {

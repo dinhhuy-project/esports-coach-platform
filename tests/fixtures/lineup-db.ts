@@ -4,6 +4,7 @@ export async function removeLineupFixtures(db: PrismaClient, owners: string[]) {
   const where = { ownerId: { in: owners } };
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`SET CONSTRAINTS "matchup_preparations_selected_id_id_owner_id_fkey" DEFERRED`;
+    await tx.draftPlan.deleteMany({ where });
     await tx.tacticalRevision.deleteMany({ where });
     await tx.lineupOption.deleteMany({ where });
     await tx.matchupPreparation.deleteMany({ where });

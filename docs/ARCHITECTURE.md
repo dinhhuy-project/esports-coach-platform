@@ -189,3 +189,15 @@ Từ hồ sơ chuẩn bị đội hình, HLV vào `/coach/preparations/:id/tacti
 | PATCH `/preparations/:id/tactics` | EDIT nhận `{action:"EDIT",expectedRevision,edits:{strategy?,roles:{TOP?,JUNGLE?,MID?,ADC?,SUPPORT?}}}`. Đây là toàn bộ phần chỉnh sửa của phiên bản mới, mỗi chỉ dẫn tối đa 400 ký tự. FINALIZE nhận `{action:"FINALIZE",expectedRevision}` để chốt đúng bản đã lưu. Trả 200 cùng `{revision}`. Revision cũ hoặc sửa trực tiếp bản đã chốt trả 409. |
 
 Bảng `tactical_revisions` dùng khóa chính `(preparation_id,revision)`. FK ghép buộc `(preparation_id,owner_id,option_id)` khớp đúng phương án đã chọn của hồ sơ. Mỗi hàng lưu JSONB đã kiểm tra với Zod, gồm bốn lớp sinh tự động, phần chỉnh sửa HLV riêng, thời điểm và cờ chốt. Trigger ngăn cập nhật hàng cũ. Giao dịch khóa dòng hồ sơ rồi so revision, nên hai lần ghi cùng revision chỉ một lần thành công. [Quyết định D45–D48](DECISIONS.md#m07--09-12-2026)
+
+## Hợp đồng M08
+
+Trang `/coach/preparations/:id/drafts` liệt kê kịch bản của hồ sơ. Query `draft=<uuid>` đọc đúng kịch bản trong hồ sơ và theo HLV hiện tại. Quyền xem và thao tác được kiểm tra lại ở API.
+
+| API dưới `/api/v1` | Hợp đồng |
+|---|---|
+| POST `/drafts` | Nhận `{preparationId, ownSide}`. Bên nhận BLUE hoặc RED. Trả 201 cùng trạng thái, catalog cố định và revision 0. Chưa chốt đội hình hoặc thiếu catalog trả 409. |
+| GET `/drafts/:id` | Trả ID hồ sơ và đội hình, ruleset, bên nhà, revision, catalog, lịch sử action theo sequence, phân vai hai bên và tacticalRevision. Đọc trái quyền trả 404. |
+| PATCH `/drafts/:id` | Nhận `{expectedRevision, command}`. PLAY có `action:{kind,side,championId}`. ASSIGN có `side,role,championId` (null để bỏ gán). UNDO, RESET, CLONE, CONFIRM chỉ cần type. CLONE trả 201 cùng bản mới. Các lệnh còn lại trả 200 cùng trạng thái đã lưu. Dữ liệu sai cấu trúc trả 422. Lượt trái luật, chỉnh bản đã chốt hoặc revision cũ trả 409. |
+
+`draft_plans` tham chiếu khóa ghép hồ sơ, HLV, phương án đã chọn. `draft_actions` dùng khóa chính (draft, sequence), duy nhất (draft, champion), FK đến champion. Server dựng lại trạng thái theo bộ luật đã lưu trước mỗi lần ghi. Phân vai lấy player ID từ starter theo vai trò của bản xác nhận M05. Trigger bảo vệ bản chốt và ngữ cảnh cố định. Chốt draft thêm một hàng M07 trong cùng giao dịch và lưu khóa ngoại (preparation, tacticalRevision). Với bản chiến thuật M08, `opponentPicks` giữ đủ năm ID. Bảng `opponent` có thể chỉ có các vai trò HLV đã biết. Dữ liệu lịch sử trước M08 tiếp tục có hiệu lực. [Quyết định D49–D52](DECISIONS.md#m08--09-12-2026)

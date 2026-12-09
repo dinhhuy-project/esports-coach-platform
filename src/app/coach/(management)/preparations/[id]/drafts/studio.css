@@ -1,0 +1,200 @@
+.studio {
+  min-width: 0;
+}
+.studio .panel {
+  min-width: 0;
+}
+.studio h2 {
+  margin: 0;
+}
+.studio h3 {
+  margin: 0.9rem 0 0.2rem;
+}
+.studio small,
+.studio .catalog-note {
+  color: #acbdd2;
+}
+.studio details > summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+.studio .draft-new,
+.studio .draft-controls,
+.studio .draft-status,
+.studio .draft-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+.studio .draft-status {
+  justify-content: space-between;
+  align-items: center;
+}
+.studio .draft-list {
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.45rem;
+}
+.studio .draft-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.studio .draft-side {
+  border-top: 3px solid var(--side);
+  overflow-wrap: anywhere;
+}
+.studio .blue {
+  --side: #60c6ff;
+}
+.studio .red {
+  --side: #ff839b;
+}
+.studio .draft-side h2 {
+  color: var(--side);
+}
+.studio .draft-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.studio .draft-role small,
+.studio .draft-catalog small {
+  display: block;
+}
+.studio .draft-role select {
+  min-width: 0;
+  width: 100%;
+}
+.studio .draft-filters label:first-child {
+  flex: 1;
+  min-width: min(12rem, 100%);
+}
+.studio .draft-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: 0.45rem;
+  max-height: 28rem;
+  overflow-y: auto;
+  padding: 0.2rem;
+}
+.studio .draft-catalog button {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  min-width: 0;
+  min-height: 46px;
+  color: #f0f6ff;
+  background: #1a2b40;
+  border: 1px solid #38506c;
+  overflow-wrap: anywhere;
+}
+.studio .draft-catalog button:enabled:hover {
+  background: #29435d;
+}
+.studio .champ-initial,
+.studio .draft-catalog img {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 4px;
+}
+.studio .champ-initial {
+  background: #29465f;
+  color: #bde6ff;
+  display: grid;
+  place-items: center;
+}
+.studio .draft-controls button {
+  width: auto;
+}
+.studio :focus-visible {
+  outline: 2px solid #9bdfff;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .studio .draft-sides {
+    grid-template-columns: 1fr;
+  }
+  .studio .draft-catalog {
+    max-height: 21rem;
+  }
+  .studio .draft-filters label {
+    width: 100%;
+  }
+}
+
+.studio .draft-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0.4rem 0 0.8rem;
+  list-style: none;
+}
+.studio .draft-slots li {
+  color: #b8c9da;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 50px;
+  text-align: center;
+  padding: 4px 1px;
+  background: #0d1726;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.72rem;
+}
+.studio .draft-slots img {
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+}
+.studio .draft-catalog button {
+  width: 100%;
+}
+.studio .draft-catalog button:disabled {
+  cursor: default;
+}
+
+@media (min-width: 900px) {
+  .studio.stack {
+    gap: 10px;
+  }
+  .studio > header {
+    margin-bottom: 0;
+    padding-bottom: 10px;
+  }
+  .studio > header h1 {
+    margin: 4px 0;
+    font-size: 2.35rem;
+  }
+  .studio > details.panel,
+  .studio .draft-status {
+    padding-block: 10px;
+  }
+  .studio .draft-side {
+    padding: 12px 16px;
+  }
+  .studio .draft-side > h2 {
+    margin-bottom: 0;
+  }
+  .studio .draft-side h3 {
+    margin: 0.4rem 0 0.1rem;
+  }
+  .studio .draft-slots {
+    margin: 0.2rem 0 0.4rem;
+  }
+  .studio .draft-filters + .catalog-note {
+    margin: 0;
+  }
+  .studio .draft-catalog button {
+    font-size: 0.9rem;
+    padding: 6px 8px;
+  }
+}
