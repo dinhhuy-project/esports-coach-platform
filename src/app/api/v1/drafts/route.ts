@@ -9,6 +9,9 @@ export function POST(request: NextRequest) {
   return api(async () => {
     const owner = await requireCoach(request);
     const input = await readMutation(request, newDraft);
-    return json(await new DraftService(getDb()).create(owner.id, input.preparationId, input.ownSide), 201);
+    return json(
+      await new DraftService(getDb()).create(owner.id, input.preparationId, input.ownSide, input.series),
+      201,
+    );
   });
 }

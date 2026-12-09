@@ -1,6 +1,6 @@
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { roles, type Role } from "../src/config/player-analytics";
-import { demoChampions, draftDemoChampions, insertDemoChampions } from "./fixtures/champions";
+import { demoChampions, fearlessDemoChampions, insertDemoChampions } from "./fixtures/champions";
 import { analyticsGame } from "./fixtures/player-analytics";
 
 const players = ["An", "Bảo", "Chi", "Duy", "Hà", "Minh"];
@@ -12,7 +12,7 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
       >`SELECT t.id FROM teams t JOIN users u ON u.id=t.owner_id WHERE t.id=${teamId}::uuid
       AND t.owner_id=${ownerId}::uuid AND t.kind='HOME' AND u.is_demo FOR UPDATE OF t`;
       if (!team.length) throw new Error("Cần đội nhà DEMO.");
-      await insertDemoChampions(tx, draftDemoChampions);
+      await insertDemoChampions(tx, fearlessDemoChampions);
       const marks = players.map((_, i) => "DEMO-M05-" + i);
       const existing = await tx.player.findMany({
         where: { ownerId, puuid: { in: marks } },
@@ -30,7 +30,8 @@ export async function seedLineupDemo(db: PrismaClient, ownerId: string, teamId: 
       const ids: string[] = [];
       for (const [i, name] of players.entries()) {
         const primaryRole = roles[i % 5],
-          eligibleRoles: Role[] = primaryRole === "TOP" || primaryRole === "MID" ? ["TOP", "MID"] : [primaryRole];
+          eligibleRoles: Role[] =
+            primaryRole === "TOP" || primaryRole === "MID" ? ["TOP", "MID"] : [primaryRole];
         const p = await tx.player.create({
           data: {
             ownerId,

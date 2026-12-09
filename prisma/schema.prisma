@@ -278,6 +278,7 @@ model MatchupPreparation {
 
   tactics TacticalRevision[]
   drafts  DraftPlan[]
+  series  MatchSeries[]
 
   @@unique([id, ownerId, selectedId])
   @@unique([id, ownerId])
@@ -302,6 +303,35 @@ model TacticalRevision {
   @@map("tactical_revisions")
 }
 
+model MatchSeries {
+  id String @id @default(uuid()) @db.Uuid
+  preparationId String @map("preparation_id") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  bestOf Int @map("best_of")
+  ruleset String
+  catalog Json
+  revision Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  preparation MatchupPreparation @relation(fields:[preparationId,ownerId], references:[id,ownerId], onDelete:Restrict, onUpdate:Restrict)
+  histories SeriesHistory[]
+  drafts DraftPlan[]
+  @@unique([id,preparationId,ownerId])
+  @@index([preparationId,createdAt])
+  @@map("match_series")
+}
+
+model SeriesHistory {
+  seriesId String @map("series_id") @db.Uuid
+  revision Int
+  changedGame Int @map("changed_game")
+  games Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  series MatchSeries @relation(fields:[seriesId],references:[id],onDelete:Cascade,onUpdate:Restrict)
+  drafts DraftPlan[]
+  @@id([seriesId,revision])
+  @@map("series_histories")
+}
+
 model DraftPlan {
   id String @id @default(uuid()) @db.Uuid
   preparationId String @map("preparation_id") @db.Uuid
@@ -316,6 +346,12 @@ model DraftPlan {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   preparation MatchupPreparation @relation(fields: [preparationId,ownerId,optionId], references: [id,ownerId,selectedId], onDelete: Restrict, onUpdate: Restrict)
   tactics TacticalRevision? @relation(fields: [preparationId,tacticalRevision], references: [preparationId,revision], onDelete: Restrict, onUpdate: Restrict)
+  seriesId String? @map("series_id") @db.Uuid
+  gameNumber Int? @map("game_number")
+  historyRevision Int? @map("history_revision")
+  series MatchSeries? @relation(fields:[seriesId,preparationId,ownerId],references:[id,preparationId,ownerId],onDelete:Restrict,onUpdate:Restrict)
+  history SeriesHistory? @relation(fields:[seriesId,historyRevision],references:[seriesId,revision],onDelete:Restrict,onUpdate:Restrict)
+  @@index([seriesId,gameNumber])
   actions DraftAction[]
   @@index([preparationId,createdAt])
   @@map("draft_plans")

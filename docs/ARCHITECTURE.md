@@ -201,3 +201,17 @@ Trang `/coach/preparations/:id/drafts` liệt kê kịch bản của hồ sơ. Q
 | PATCH `/drafts/:id` | Nhận `{expectedRevision, command}`. PLAY có `action:{kind,side,championId}`. ASSIGN có `side,role,championId` (null để bỏ gán). UNDO, RESET, CLONE, CONFIRM chỉ cần type. CLONE trả 201 cùng bản mới. Các lệnh còn lại trả 200 cùng trạng thái đã lưu. Dữ liệu sai cấu trúc trả 422. Lượt trái luật, chỉnh bản đã chốt hoặc revision cũ trả 409. |
 
 `draft_plans` tham chiếu khóa ghép hồ sơ, HLV, phương án đã chọn. `draft_actions` dùng khóa chính (draft, sequence), duy nhất (draft, champion), FK đến champion. Server dựng lại trạng thái theo bộ luật đã lưu trước mỗi lần ghi. Phân vai lấy player ID từ starter theo vai trò của bản xác nhận M05. Trigger bảo vệ bản chốt và ngữ cảnh cố định. Chốt draft thêm một hàng M07 trong cùng giao dịch và lưu khóa ngoại (preparation, tacticalRevision). Với bản chiến thuật M08, `opponentPicks` giữ đủ năm ID. Bảng `opponent` có thể chỉ có các vai trò HLV đã biết. Dữ liệu lịch sử trước M08 tiếp tục có hiệu lực. [Quyết định D49–D52](DECISIONS.md#m08--09-12-2026)
+
+## Hợp đồng M09
+
+Series dùng `match_series` và bảng `series_histories` với khóa chính (series_id, revision). Mỗi bản ghi lịch sử lưu một mảng các ván liên tục theo thứ tự, từ ván 1. Mỗi ván có bên nhà và hai tập ID tướng xanh/đỏ. HLV đăng nhập là người xác nhận, thời điểm lấy ở server. Kịch bản Fearless tham chiếu cả (series, hồ sơ, owner) và (series, revision lịch sử). Các trường mới của draft Standard có giá trị null.
+
+| API dưới `/api/v1` | Hợp đồng |
+|---|---|
+| POST `/series` | `{preparationId, bestOf}`, với bestOf bằng 1, 3 hoặc 5. Trả 201, catalog cố định và lịch sử revision 0. |
+| GET `/series/:id` | Trả lịch sử hiện tại, revision, thể thức, nguồn và catalog. Query `revision` mở bản lưu trước đó. |
+| PUT `/series/:id/games/:game/picks` | `{expectedRevision, operation, confirmedActual:true, picks:{ownSide, blue, red}}`. REGISTER thêm ván kế tiếp. CORRECT xác nhận hiệu chỉnh ván đã có. Mỗi bên có đúng năm ID. Cấu trúc sai trả 422, xung đột revision hoặc luật trả 409, sai chủ sở hữu trả 404. |
+| POST `/drafts` | Thêm tùy chọn `series:{id,gameNumber,expectedRevision}` bên cạnh preparationId và ownSide để mở Fearless. expectedRevision ở đây là phiên bản series đã xem. |
+| GET/PATCH `/drafts/:id` | Với Fearless, `series` trong kết quả gồm số ván, thể thức, revision lịch sử gốc, từng khóa có lý do, các ván còn thiếu và dấu hiệu mất hiệu lực. PATCH dùng revision riêng của draft. |
+
+Ghi theo thứ tự khóa series trước, sau đó mới tới draft hoặc hồ sơ khi cần. Ghi lịch sử và tăng revision ở cùng giao dịch. Đọc một draft cũ dựng lại theo đúng phiên bản đã gắn, rồi kiểm tra các lần thay đổi ván trước kể từ phiên bản đó. UI và API cho phép mở lịch sử cũ để đối chiếu. Khi draft mất hiệu lực, tạo draft mới ở trang series để dùng lịch sử hiện tại. [Quyết định D53–D56](DECISIONS.md#m09--09-12-2026)

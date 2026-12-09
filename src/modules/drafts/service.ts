@@ -17,31 +17,58 @@ import {
   type DraftSide,
 } from "@/engines/draft/standard";
 import { selectDraftCatalog } from "@/engines/draft/catalog";
+import { bestOfSchema, fearlessContext, fearlessVersion, historySchema } from "@/engines/draft/fearless";
+import { changedHistory, draftSeries, lockSeries } from "@/modules/series/service";
+import type { SeriesContext } from "@/modules/series/contracts";
 import { ApiError } from "@/lib/api";
 import { appendTacticalRevision } from "@/modules/tactics/service";
 import type { ChangeDraft } from "./contracts";
 
 type Tx = Prisma.TransactionClient;
 const missing = () => new ApiError(404, "NOT_FOUND", "Không tìm thấy hồ sơ hoặc bản draft.");
-const include = { actions: { orderBy: { sequence: "asc" } } } as const;
+const include = {
+  history: { select: { games: true } },
+  series: { select: { bestOf: true } },
+  actions: { orderBy: { sequence: "asc" } },
+} as const;
 type Stored = Prisma.DraftPlanGetPayload<{ include: typeof include }>;
-function decode(row: Stored) {
-  if (row.ruleset !== standardVersion || row.actions.some((a, i) => a.sequence !== i + 1))
+function decode(row: Stored, invalidated: Awaited<ReturnType<typeof changedHistory>> = null) {
+  const series =
+    row.series && row.history && row.seriesId && row.gameNumber && row.historyRevision !== null
+      ? {
+          id: row.seriesId,
+          bestOf: bestOfSchema.parse(row.series.bestOf),
+          gameNumber: row.gameNumber,
+          historyRevision: row.historyRevision,
+          invalidated,
+          ...fearlessContext(
+            bestOfSchema.parse(row.series.bestOf),
+            row.gameNumber,
+            historySchema.parse(row.history.games),
+          ),
+        }
+      : null;
+  if (
+    row.ruleset !== (series ? fearlessVersion : standardVersion) ||
+    row.actions.some((a, i) => a.sequence !== i + 1)
+  )
     throw new ApiError(409, "INVALID_DRAFT", "Phiên bản luật hoặc lịch sử lượt không hợp lệ.");
   const catalog = catalogSchema.parse(row.catalog);
   const actions = row.actions.map(({ kind, side, championId }) =>
     actionSchema.parse({ kind, side, championId }),
   );
+  const excluded = new Set(series?.locks.map((l) => l.championId));
   const state = restoreDraft(
     actions,
     assignmentsSchema.parse(row.assignments),
-    new Set(catalog.map((c) => c.id)),
+    new Set(catalog.map((c) => c.id).filter((id) => !excluded.has(id))),
   );
   return {
     id: row.id,
     preparationId: row.preparationId,
     optionId: row.optionId,
     ruleset: row.ruleset,
+    series,
     ownSide: row.ownSide,
     revision: row.revision,
     tacticalRevision: row.tacticalRevision,
@@ -54,7 +81,12 @@ export type DraftView = ReturnType<typeof decode>;
 async function findDraft(tx: Tx, ownerId: string, id: string, preparationId?: string) {
   const row = await tx.draftPlan.findFirst({ where: { id, ownerId, preparationId }, include });
   if (!row) throw missing();
-  return decode(row);
+  return decode(
+    row,
+    row.seriesId && row.gameNumber && row.historyRevision !== null
+      ? await changedHistory(tx, row.seriesId, row.gameNumber, row.historyRevision)
+      : null,
+  );
 }
 async function catalogFor(tx: Tx, source: "DEMO" | "RIOT") {
   const rows = await tx.champion.findMany({
@@ -84,9 +116,10 @@ export class DraftService {
             teamId: true,
             confirmation: true,
             selectedId: true,
+            series: { select: { id: true, bestOf: true, createdAt: true }, orderBy: { createdAt: "desc" } },
             drafts: {
               where: { ownerId },
-              select: { id: true, ownSide: true, createdAt: true },
+              select: { id: true, ownSide: true, createdAt: true, seriesId: true, gameNumber: true },
               orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             },
           },
@@ -95,6 +128,7 @@ export class DraftService {
         const lineup = prep.confirmation ? confirmationSchema.parse(prep.confirmation) : null;
         return {
           teamId: prep.teamId,
+          series: prep.series.map((s) => ({ id: s.id, bestOf: s.bestOf })),
           source: lineup?.source,
           starters: lineup
             ? roles.map((role) => {
@@ -112,7 +146,7 @@ export class DraftService {
   read(ownerId: string, id: string) {
     return this.db.$transaction((tx) => findDraft(tx, ownerId, id), { isolationLevel: "RepeatableRead" });
   }
-  create(ownerId: string, preparationId: string, ownSide: DraftSide) {
+  create(ownerId: string, preparationId: string, ownSide: DraftSide, ctx?: SeriesContext) {
     return this.db.$transaction(async (tx) => {
       const prep = await tx.matchupPreparation.findFirst({
         where: { id: preparationId, ownerId },
@@ -124,7 +158,8 @@ export class DraftService {
       const lineup = confirmationSchema.parse(prep.confirmation);
       if (lineup.optionId !== prep.selectedId || lineup.preparationId !== preparationId)
         throw new ApiError(409, "INVALID_LINEUP", "Bản xác nhận không khớp hồ sơ.");
-      const catalog = await catalogFor(tx, lineup.source);
+      const series = ctx ? await draftSeries(tx, ownerId, preparationId, ctx) : null;
+      const catalog = series?.catalog ?? (await catalogFor(tx, lineup.source));
       return decode(
         await tx.draftPlan.create({
           data: {
@@ -132,7 +167,10 @@ export class DraftService {
             preparationId,
             optionId: prep.selectedId,
             ownSide,
-            ruleset: standardVersion,
+            ruleset: series ? fearlessVersion : standardVersion,
+            seriesId: series?.id,
+            gameNumber: ctx?.gameNumber,
+            historyRevision: series?.revision,
             catalog,
             assignments: initialDraft().assignments,
           },
@@ -144,6 +182,9 @@ export class DraftService {
   change(ownerId: string, id: string, { expectedRevision, command }: ChangeDraft) {
     return this.db.$transaction(
       async (tx) => {
+        const link = await tx.draftPlan.findFirst({ where: { id, ownerId }, select: { seriesId: true } });
+        if (!link) throw missing();
+        if (link.seriesId) await lockSeries(tx, ownerId, link.seriesId);
         const locked = await tx.$queryRaw<
           { id: string }[]
         >`SELECT id FROM draft_plans WHERE id=${id}::uuid AND owner_id=${ownerId}::uuid FOR UPDATE`;
@@ -151,8 +192,19 @@ export class DraftService {
         const current = await findDraft(tx, ownerId, id);
         if (current.revision !== expectedRevision)
           throw new ApiError(409, "STALE_DRAFT", "Draft đã thay đổi. Hãy tải lại bản mới nhất.");
+        if (current.series?.invalidated)
+          throw new ApiError(
+            409,
+            "INVALIDATED_DRAFT",
+            "Lịch sử ván trước đã đổi. Mở kịch bản mới từ series.",
+          );
         if (command.type !== "CLONE" && current.tacticalRevision !== null)
           throw new ApiError(409, "DRAFT_CONFIRMED", "Bản đã chốt. Hãy nhân bản để chỉnh sửa.");
+        if (command.type === "CONFIRM" && current.series?.missingGames.length)
+          throw new ApiError(409, "HISTORY_REQUIRED", "Cần xác nhận đầy đủ các ván trước khi chốt Fearless.");
+        const locks = new Set(current.series?.locks.map((l) => l.championId));
+        if (command.type === "PLAY" && locks.has(command.action.championId))
+          throw new ApiError(409, "FEARLESS_LOCK", "Tướng đã chơi ở ván trước của series.");
         let next;
         try {
           next = reduceDraft(current, command, current.ownSide, new Set(current.catalog.map((c) => c.id)));
@@ -169,6 +221,9 @@ export class DraftService {
                 optionId: current.optionId,
                 ownSide: current.ownSide,
                 ruleset: current.ruleset,
+                seriesId: current.series?.id,
+                gameNumber: current.series?.gameNumber,
+                historyRevision: current.series?.historyRevision,
                 catalog: current.catalog,
                 assignments: next.assignments,
                 actions: { create: next.actions.map((action, i) => ({ ...action, sequence: i + 1 })) },

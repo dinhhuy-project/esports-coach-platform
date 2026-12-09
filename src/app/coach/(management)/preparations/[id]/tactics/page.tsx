@@ -62,8 +62,13 @@ function Layers({ view }: { view: TacticalView }) {
             : "Tướng đã xác nhận theo vai trò"}
         </h3>
         {h.composition.stage === "CONFIRMED" && h.composition.draft.opponentPicks && (
-          <p>Tướng đối thủ đã chọn · {h.composition.draft.opponentPicks.map(id => "#" + id).join(", ")} ·{" "}
-            <Link href={"/coach/preparations/" + p.preparationId + "/drafts?draft=" + h.composition.draft.draftId}>Xem bản cấm/chọn đã chốt</Link>
+          <p>
+            Tướng đối thủ đã chọn · {h.composition.draft.opponentPicks.map((id) => "#" + id).join(", ")} ·{" "}
+            <Link
+              href={"/coach/preparations/" + p.preparationId + "/drafts?draft=" + h.composition.draft.draftId}
+            >
+              Xem bản cấm/chọn đã chốt
+            </Link>
           </p>
         )}
         {roles.map((r) => {
@@ -79,7 +84,9 @@ function Layers({ view }: { view: TacticalView }) {
                   ? "Tướng đã chọn · nhà #" +
                     h.composition.draft.own[r] +
                     " · đối thủ " +
-                    (h.composition.draft.opponent[r] ? "#" + h.composition.draft.opponent[r] : "chưa rõ vai trò")
+                    (h.composition.draft.opponent[r]
+                      ? "#" + h.composition.draft.opponent[r]
+                      : "chưa rõ vai trò")
                   : e?.championPool?.length
                     ? e.championPool.map((c) => c.name + " (" + c.games + ")").join(", ")
                     : "Bản chốt chưa có mẫu tướng."}
@@ -123,8 +130,7 @@ function Layers({ view }: { view: TacticalView }) {
               {enemy.team.results.total > 0
                 ? `Thắng ${enemy.team.results.count}/${enemy.team.results.total} trận biết kết quả`
                 : "Chưa có trận biết kết quả"}{" "}
-              · Tin cậy{" "}
-              {confidence[enemy.team.confidence]}
+              · Tin cậy {confidence[enemy.team.confidence]}
             </p>
             {enemy.players.map((m) => (
               <details key={m.id}>
@@ -259,6 +265,11 @@ export default async function TacticsPage({
               {requested && <Link href={url}>Phiên bản hiện tại</Link>}
             </nav>
           </section>
+          {data.invalidated && (
+            <p role="status">
+              Bản lịch sử · Draft nguồn đã mất hiệu lực sau khi cập nhật ván {data.invalidated.changedGame}.
+            </p>
+          )}
           <Layers view={p} />
         </>
       )}
@@ -270,7 +281,7 @@ export default async function TacticsPage({
             key={p?.revision ?? 0}
             id={id}
             revision={p?.revision ?? 0}
-            finalized={p?.finalized ?? false}
+            finalized={Boolean(p?.finalized || data.invalidated)}
             edits={p?.edits ?? { roles: {} }}
           />
         )

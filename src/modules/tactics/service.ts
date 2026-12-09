@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient, TacticalRevision } from "@/generated/prisma/client";
+import { staleComposition } from "@/modules/series/service";
 import { ApiError } from "@/lib/api";
 import { confirmationSchema } from "@/engines/lineup/types";
 import { reportSchema } from "@/engines/scouting/report";
@@ -56,7 +57,11 @@ export async function appendTacticalRevision(
     report: reportSchema.parse(prep.scouting.evidence),
   };
   const prior = current && view(current).generated.home.composition;
-  const composition = draft ?? (prior?.stage === "CONFIRMED" ? prior.draft : null);
+  const reusable =
+    prior?.stage === "CONFIRMED" &&
+    !draft &&
+    !(await staleComposition(tx, ownerId, preparationId, prior.draft.draftId));
+  const composition = draft ?? (reusable ? prior.draft : null);
   const generated = evaluateTactics(lineup, report, new Date().toISOString(), composition);
   return view(
     await tx.tacticalRevision.create({
@@ -89,11 +94,18 @@ export class TacticalService {
       },
     });
     if (!prep || (revision !== undefined && !prep.tactics.length)) throw missing();
+    const plan = prep.tactics[0] ? view(prep.tactics[0]) : null;
+    const composition = plan?.generated.home.composition;
+    const invalidated =
+      composition?.stage === "CONFIRMED"
+        ? await staleComposition(this.db, ownerId, preparationId, composition.draft.draftId)
+        : null;
     return {
       teamId: prep.teamId,
       selectedId: prep.selectedId,
       scoutingId: prep.scoutingId,
-      plan: prep.tactics[0] ? view(prep.tactics[0]) : null,
+      plan,
+      invalidated,
     };
   }
   private write(
@@ -127,6 +139,9 @@ export class TacticalService {
       if (!current || current.finalized)
         throw new ApiError(409, "TACTICS_NOT_EDITABLE", "Hãy tạo một bản chiến thuật mới để chỉnh sửa.");
       const prior = view(current);
+      const c = prior.generated.home.composition;
+      if (c.stage === "CONFIRMED" && (await staleComposition(tx, ownerId, preparationId, c.draft.draftId)))
+        throw new ApiError(409, "INVALIDATED_DRAFT", "Draft nguồn đã mất hiệu lực. Hãy sinh kế hoạch mới.");
       return view(
         await tx.tacticalRevision.create({
           data: {

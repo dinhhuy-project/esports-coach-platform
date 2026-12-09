@@ -14,6 +14,8 @@ import {
 } from "@/engines/draft/standard";
 import type { DraftView } from "@/modules/drafts/service";
 
+import { draftDemoChampions } from "@/config/demo-champions";
+const localPortraits = new Set<number>(draftDemoChampions.map(([id]) => id));
 const sideName = { BLUE: "Xanh", RED: "Đỏ" };
 const kindName = { BAN: "Cấm", PICK: "Chọn" };
 const path = (prep: string, draft: string) => "/coach/preparations/" + prep + "/drafts?draft=" + draft;
@@ -66,7 +68,11 @@ export function NewDraft({ preparationId }: { preparationId: string }) {
 type Champion = DraftView["catalog"][number];
 function Portrait({ champion: c, demo }: { champion: Champion; demo: boolean }) {
   const [failed, setFailed] = useState(false);
-  if (failed || (!demo && (!/^\d+\.\d+\.\d+$/.test(c.catalogVersion) || !/^\w+$/.test(c.slug))))
+  if (
+    failed ||
+    (demo && !localPortraits.has(c.id)) ||
+    (!demo && (!/^\d+\.\d+\.\d+$/.test(c.catalogVersion) || !/^\w+$/.test(c.slug)))
+  )
     return (
       <span className="champ-initial" aria-hidden="true">
         {c.name.slice(0, 2)}
@@ -141,10 +147,18 @@ export function DraftBoard({
     turn = standardTurns[actions.length];
   const lookup = new Map(catalog.map((c) => [c.id, c.name]));
   const used = new Map(actions.map((a) => [a.championId, a]));
+  const series = draft.series,
+    invalid = !!series?.invalidated,
+    locked = new Map(series?.locks.map((l) => [l.championId, l]));
   const visible = catalog.filter(
     (c) =>
       c.name.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")) &&
-      (filter === "ALL" || (filter === "AVAILABLE" ? !used.has(c.id) : used.get(c.id)?.kind === filter)),
+      (filter === "ALL" ||
+        (filter === "AVAILABLE"
+          ? !used.has(c.id) && !locked.has(c.id)
+          : filter === "LOCKED"
+            ? locked.has(c.id)
+            : used.get(c.id)?.kind === filter)),
   );
   async function change(command: Command) {
     setBusy(true);
@@ -187,6 +201,38 @@ export function DraftBoard({
         </div>
         <span>{busy ? "Đang lưu…" : actions.length + "/20 lượt đã lưu"}</span>
       </section>
+      {series && (
+        <section className="panel stack">
+          <Link
+            href={
+              "/coach/preparations/" +
+              draft.preparationId +
+              "/series/" +
+              series.id +
+              "?game=" +
+              series.gameNumber
+            }
+          >
+            Series BO{series.bestOf} · Ván {series.gameNumber}
+          </Link>
+          {series.invalidated ? (
+            <p role="status">
+              Draft đã mất hiệu lực do cập nhật ván {series.invalidated.changedGame}. Tạo bản mới trong
+              series.
+            </p>
+          ) : series.missingGames.length > 0 ? (
+            <p>Chỉ mô phỏng · thiếu lượt chọn thực tế ván {series.missingGames.join(", ")}.</p>
+          ) : null}
+          <details>
+            <summary>Khóa Fearless · {series.locks.length} tướng</summary>
+            {series.locks.map((l) => (
+              <p key={l.championId}>
+                {lookup.get(l.championId)} · Ván {l.game} · {sideName[l.side]}
+              </p>
+            ))}
+          </details>
+        </section>
+      )}
       {error && (
         <div role="alert" className="panel">
           <p>{error}</p>
@@ -231,7 +277,7 @@ export function DraftBoard({
                     </span>
                     <select
                       aria-label={sideName[side] + " " + role}
-                      disabled={busy || confirmed || !picks.length}
+                      disabled={busy || confirmed || invalid || !picks.length}
                       value={assignments[side][role] ?? ""}
                       onChange={(e) =>
                         void change({
@@ -269,6 +315,7 @@ export function DraftBoard({
               <select value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="AVAILABLE">Còn khả dụng</option>
                 <option value="ALL">Tất cả</option>
+                {series && <option value="LOCKED">Khóa Fearless</option>}
                 <option value="BAN">Đã cấm</option>
                 <option value="PICK">Đã chọn</option>
               </select>
@@ -281,20 +328,23 @@ export function DraftBoard({
           <div className="draft-catalog">
             {visible.map((c) => {
               const prior = used.get(c.id);
-              const label = prior
-                ? "Đã " + kindName[prior.kind].toLowerCase() + " · " + sideName[prior.side]
-                : kindName[turn.kind];
+              const lock = locked.get(c.id);
+              const label = lock
+                ? "Khóa ván " + lock.game + " · " + sideName[lock.side]
+                : prior
+                  ? "Đã " + kindName[prior.kind].toLowerCase() + " · " + sideName[prior.side]
+                  : kindName[turn.kind];
               return (
                 <button
                   key={c.id}
-                  disabled={busy || !!prior}
+                  disabled={busy || !!prior || !!lock || invalid}
                   aria-label={label + " " + c.name}
                   onClick={() => void change({ type: "PLAY", action: { ...turn, championId: c.id } })}
                 >
                   <Portrait champion={c} demo={demo} />
                   <span>
                     {c.name}
-                    {prior && <small>{label}</small>}
+                    {(prior || lock) && <small>{label}</small>}
                   </span>
                 </button>
               );
@@ -321,20 +371,28 @@ export function DraftBoard({
         <div className="draft-controls">
           {!confirmed && (
             <>
-              <button disabled={busy || !actions.length} onClick={() => void change({ type: "UNDO" })}>
+              <button
+                disabled={busy || invalid || !actions.length}
+                onClick={() => void change({ type: "UNDO" })}
+              >
                 Hoàn tác lượt cuối
               </button>
-              <button disabled={busy || !actions.length} onClick={() => setReset(true)}>
+              <button disabled={busy || invalid || !actions.length} onClick={() => setReset(true)}>
                 Đặt lại bàn draft
               </button>
             </>
           )}
-          <button disabled={busy} onClick={() => void change({ type: "CLONE" })}>
+          <button disabled={busy || invalid} onClick={() => void change({ type: "CLONE" })}>
             Nhân bản
           </button>
           {!confirmed && !turn && (
             <button
-              disabled={busy || Object.keys(assignments[ownSide]).length !== 5}
+              disabled={
+                busy ||
+                invalid ||
+                !!series?.missingGames.length ||
+                Object.keys(assignments[ownSide]).length !== 5
+              }
               onClick={() => void change({ type: "CONFIRM" })}
             >
               Chốt draft

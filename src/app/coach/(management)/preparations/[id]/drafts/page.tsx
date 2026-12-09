@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { DraftService } from "@/modules/drafts/service";
 import { ownedPage } from "../../../access";
+import { NewSeries } from "../series/forms";
 import { DraftBoard, NewDraft } from "./studio";
 import "./studio.css";
 
@@ -28,6 +29,18 @@ export default async function DraftPage({
       ) : (
         <p>Chốt đội hình năm người để tạo bản draft.</p>
       )}
+      {data.starters.length > 0 && <NewSeries prep={id} />}
+      {data.series.length > 0 && (
+        <ul className="draft-list">
+          {data.series.map((s) => (
+            <li key={s.id}>
+              <Link href={base + "/series/" + s.id}>
+                Series Fearless · BO{s.bestOf} · {s.id.slice(0, 8)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       {data.drafts.length > 0 && (
         <ul className="draft-list">
           {data.drafts.map((d) => (
@@ -36,6 +49,7 @@ export default async function DraftPage({
                 href={base + "/drafts?draft=" + d.id}
                 aria-current={d.id === data.draft?.id ? "page" : undefined}
               >
+                {d.seriesId && "Fearless · Ván " + d.gameNumber + " · "}
                 {d.ownSide === "BLUE" ? "Nhà bên xanh" : "Nhà bên đỏ"} ·{" "}
                 {new Date(d.createdAt).toLocaleString("vi-VN", { timeZone: "UTC" })} UTC · {d.id.slice(0, 8)}
               </Link>
@@ -50,7 +64,10 @@ export default async function DraftPage({
       <header>
         <Link href={base + "/tactics"}>← Kế hoạch chiến thuật</Link>
         <h1>Draft Studio</h1>
-        <p>Standard · {data.source ?? "Chưa chốt đội hình"}</p>
+        <p>
+          {data.draft?.series ? "Hard Fearless" : data.draft ? "Standard" : "Standard / Hard Fearless"} ·{" "}
+          {data.source ?? "Chưa chốt đội hình"}
+        </p>
       </header>
       {data.draft ? (
         <>
@@ -67,7 +84,7 @@ export default async function DraftPage({
         </>
       ) : (
         <section className="panel stack">
-          <h2>Kịch bản Standard</h2>
+          <h2>Kịch bản và series</h2>
           {scenarios}
         </section>
       )}

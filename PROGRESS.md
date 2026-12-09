@@ -13,12 +13,12 @@ Trạng thái ban đầu ngày 06-12-2026: nhánh `main` chưa có commit. Repo 
 | M06 | VERIFIED | 44/44 unit, 27/27 integration, 13/13 E2E Chromium. Mẫu cá nhân Solo/Duo và mẫu đội Flex được kiểm tra riêng. Đã xác minh quyền HLV và bản báo cáo đã chốt trên PostgreSQL test. [Nhật ký nghiệm thu](#m06--08-12-2026) |
 | M07 | VERIFIED | 54/54 unit, 37/37 integration, 14/14 E2E Chromium. Đã kiểm tra xung đột chiến lược, năm nhiệm vụ, quyền HLV, lưu đồng thời và nâng từ M06. [Nhật ký nghiệm thu](#m07--09-12-2026--four-layer-tactical-engine) |
 | M08 | VERIFIED | 58/58 unit, 39/39 integration, 15/15 E2E. Đã kiểm tra đủ 20 lượt, tranh chấp revision, clone, chốt kèm chiến thuật, nâng từ M07 và draft với catalog thật 173 tướng. [Nhật ký nghiệm thu](#m08--09-12-2026--standard-draft-studio) |
-| M09 | NOT_STARTED | — |
+| M09 | VERIFIED | 60/60 unit, 41/41 integration, 16/16 E2E Chromium. BO5 đạt 0/10/20/30/40 khóa theo lịch sử xác nhận. Đã kiểm tra hiệu chỉnh, quyền HLV và giữ nguyên bản Standard khi nâng từ M08. [Nhật ký nghiệm thu](#m09--09-12-2026--fearless-and-series) |
 | M10 | NOT_STARTED | — |
 | M11 | NOT_STARTED | — |
 
 ## Next action
-M08 đã nghiệm thu cục bộ. M09 là milestone kế tiếp và vẫn ở `NOT_STARTED`. GitHub Actions đã xác nhận commit nền M07. [Workflow thành công trên `7b5de1c`](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48187484434)
+Đã nghiệm thu cục bộ M09. M10 là milestone kế tiếp, hiện ở `NOT_STARTED`. GitHub Actions gần nhất đã đối chiếu là của nền M08 tại `16399b5`. [GitHub Actions của commit M08](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48230140947)
 
 ## Session log
 Append date, task ID, changed files, actual commands/results, blockers, decisions and next task. Status: NOT_STARTED / IN_PROGRESS / BLOCKED / VERIFIED / VERIFIED_FIXTURE_ONLY (live checks remain pending).
@@ -309,3 +309,39 @@ Các ca M07 dùng fixture và dịch vụ ứng dụng thật trên PostgreSQL t
 **Kiểm tra danh mục thật và giao dịch.** Trên DB tạm, tạo hồ sơ nguồn RIOT với đội hình fixture. Khi chỉ có danh mục DEMO, dịch vụ từ chối mở draft RIOT. Gọi luồng M03 để lấy catalog vi_VN thật từ Data Dragon 16.24.1, mở draft dùng đủ 173 tướng và đi hết 20 lượt. Bản DEMO đã lưu trước khi cập nhật giữ nguyên toàn bộ catalog. Đã ép lần ghi chốt cuối thất bại bằng trigger trên DB tạm, xác nhận revision draft giữ nguyên và hồ sơ chưa có dòng chiến thuật mới. Sau khi gỡ trigger, gửi lại cùng revision thành công và tạo đúng một dòng. Lần thử gây lỗi đầu bị dừng ở bước tạo trigger của công cụ kiểm thử. Kết quả rollback trên đến từ lượt chạy lại, đã tạo trigger thành công.
 
 Đã đối chiếu 20 ID của fixture với catalog Data Dragon 16.24.1 và tải đúng 20 ảnh PNG 128 × 128 từ CDN Riot. Luồng trình duyệt dùng dữ liệu DEMO. Kiểm tra catalog thật chỉ gọi CDN công khai. Chưa chạy smoke tài khoản Riot hoặc GitHub Actions cho thay đổi M08. Khi cần thu hồi giao diện M08, giữ các bảng và bộ đọc snapshot hỗ trợ vai trò đối thủ chưa biết để tiếp tục mở được chiến thuật đã sinh. M09 vẫn ở `NOT_STARTED`. [Quyết định D49–D52](docs/DECISIONS.md#m08--09-12-2026)
+
+### M09 · 09-12-2026 · Fearless and Series
+
+**Điều kiện đầu vào.** Checkout sạch tại commit M08 `16399b5`. Foundation checks của đúng commit đã thành công. Draft Standard đã cung cấp 20 lượt, phân vai, khóa revision và liên kết bản chiến thuật. M09 dùng lại các hợp đồng này và đội hình đã chốt trong hồ sơ. [Workflow M08](https://github.com/dinhhuy-project/esports-coach-platform/actions/runs/48230140947)
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| M09.1 · Series và lịch sử | `src/engines/draft/fearless.ts`, `src/modules/series` và API series lưu mười ID thực tế mỗi ván, bên nhà, thời điểm và phiên bản. Unit kiểm tra BO1/3/5, số ván, ID trùng, ngoài catalog, lịch sử gián đoạn và thứ tự nhập. Integration kiểm tra truy cập HLV khác, ID series lồng sai hồ sơ và hai yêu cầu ghi cùng revision. |
+| M09.2 · Khóa và kịch bản | Draft lấy khóa phía server từ một phiên bản lịch sử. Bài kiểm tra PostgreSQL thử tướng khóa ở cả 20 lượt cấm/chọn. Ván 2 khóa 10 và ván 5 khóa 40. Khi chỉ có lịch sử ván 1, ván 3 vẫn mô phỏng được và báo thiếu ván 2. Chốt kịch bản giữ nguyên lịch sử thực tế. |
+| M09.3 · Hiệu chỉnh | Khi hiệu chỉnh ván 1, các draft phụ thuộc hiển thị ván gây mất hiệu lực. Máy chủ chặn chỉnh sửa và nhân bản. Mở lại lịch sử và chiến thuật cũ giữ nguyên lượt, khóa và nội dung đã chốt. Draft ván 1 vẫn hợp lệ. Ván sau cần HLV xác nhận lại lịch sử. [Quyết định D53–D56](docs/DECISIONS.md#m09--09-12-2026) |
+
+**Migration.** `npm run db:generate` sinh Prisma Client 7.10.1. `prisma migrate deploy --config prisma.test.config.ts` áp dụng migration thứ chín. `prisma migrate diff --config prisma.test.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code` báo không có chênh lệch. Đã kiểm tra cài mới trên một DB trống và nâng từ tám migration trên một DB tạm khác ở PostgreSQL test cổng 55433. Trước nâng đã dùng code tại `16399b5` để tạo và chốt draft Standard đủ 20 lượt. Sau nâng đã đối chiếu phản hồi draft và dữ liệu đã lưu về catalog, hành động, phân vai, đội hình, chiến thuật và chỉnh sửa. Chạy lại seed đội hình DEMO tại chỗ bổ sung đủ 60 tướng. Dịch vụ M09 sau đó chơi đủ năm ván BO5, chốt mỗi draft sau 20 lượt và đăng ký riêng lượt thực chiến của bốn ván trước. Số khóa mỗi ván là 0/10/20/30/40. Hai DB tạm đã được dọn.
+
+**Khôi phục.** Nếu cần thu hồi chức năng, ẩn điểm vào tạo và ghi series, giữ migration cùng bộ đọc tương thích để mở được draft và chiến thuật đã lưu. Sửa tiếp bằng migration bổ sung khi cần.
+
+| Lệnh nghiệm thu | Kết quả cục bộ |
+|---|---|
+| `npm run lint`, `npm run typecheck`, `npm run build` | Exit 0 trên Node 22.23.5. Production build có trang series và ba route API mới. |
+| `npm test` | 60/60 unit đạt. |
+| `npm run test:integration` | 41/41 integration đạt trên PostgreSQL 16. Lượt đầu có một ca sync M03 vượt timeout 5 giây, khiến dọn fixture chồng với giao dịch đang chạy. Đã nhận diện và dọn đúng hai owner test của lượt lỗi. Giới hạn Vitest integration ở bốn worker dùng chung DB, giữ nguyên timeout và các ca ghi đồng thời trong từng test. |
+| `npm run test:e2e -- tests/e2e/series.spec.ts`, `npm run test:e2e` | 1/1 ca riêng và 16/16 ca toàn bộ đạt trên Chromium với production build. Lượt đầu lưu nhầm URL trang series vì thông báo thiếu lịch sử cũng xuất hiện ở trang này. Đã sửa test chờ đúng URL draft trước khi lưu. Chromium đã mở lại bản mất hiệu lực, kiểm tra 10 tướng bị khóa trên bảng ván 2, xem lịch sử trước hiệu chỉnh và kiểm tra tràn ngang ở 390 px. Ảnh ở `test-results/series-registers-actual-pi-44361-alidated-Fearless-scenarios/fearless-game2.png`. |
+| `git diff --check` và rà khoảng trắng cuối dòng trong các file mới | Đạt. |
+
+Các luồng series và BO5 trên dùng dữ liệu DEMO với dịch vụ và DB thật. Danh sách ID bổ sung được đối chiếu với Data Dragon 16.24.1. Chưa chạy smoke tài khoản Riot hoặc GitHub Actions cho diff M09. Driver `pg` phát cảnh báo deprecation về truy vấn cùng client trong khi chạy integration và E2E. Dừng tại M09.
+
+#### Đối chiếu lại các tiêu chí M09
+
+Đã kiểm tra log của lượt nghiệm thu trước (60 unit, 41 integration, 16 E2E Chromium), kết quả Playwright lưu trên đĩa và ảnh bảng khóa ván 2. Phát hiện Vitest 5.1.2 dừng trước khi chạy test nếu chọn đồng thời hai project có cùng thứ tự và giới hạn worker khác nhau. Trong `vitest.config.ts`, đặt `sequence.groupOrder: 1` cho integration để unit chạy trước và PostgreSQL vẫn dùng tối đa bốn worker. [Tài liệu về thứ tự project của Vitest](https://vitest.dev/config/sequence#sequence-grouporder)
+
+| Kiểm tra trong lần đối chiếu | Kết quả |
+|---|---|
+| `vitest run --project unit --project integration tests/unit/fearless.test.ts tests/integration/series.test.ts` | Trước khi sửa, exit 1 với 0 test đã chạy. Sau khi sửa, 4/4 đạt, bao phủ khóa ván 2 và ván 5, phạm vi series, mô phỏng thiếu lịch sử và hiệu chỉnh draft đã chốt. |
+| `prisma migrate status --config prisma.test.config.ts` | Cả chín migration đã áp dụng trên `esports_coach_test` tại cổng 55433. |
+| `eslint vitest.config.ts --max-warnings=0`, `npm run typecheck`, `git diff --check` | Exit 0. |
+
+Lần đối chiếu này chỉ sửa cấu hình chạy test. Kết quả production build và E2E ở trên thuộc lượt nghiệm thu trước.

@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { commandSchema, sideSchema } from "@/engines/draft/standard";
-export const newDraft = z.strictObject({ preparationId: z.uuid(), ownSide: sideSchema });
+import { seriesContextSchema } from "@/modules/series/contracts";
+export const newDraft = z.strictObject({
+  preparationId: z.uuid(),
+  ownSide: sideSchema,
+  series: seriesContextSchema.optional(),
+});
 export const changeDraft = z.strictObject({
   expectedRevision: z.number().int().min(0).max(2147483646),
   command: commandSchema,
