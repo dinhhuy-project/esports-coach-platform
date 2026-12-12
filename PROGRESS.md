@@ -366,3 +366,199 @@ M10 bắt đầu từ checkout sạch ở `4d8658b`. M07 cung cấp bốn lớp 
 | `git diff --check` và quét khoảng trắng cuối dòng trong file mới · 10-12 | Đạt. |
 
 Các ca end-to-end dùng roster, scouting và lịch sử DEMO. Nhãn tướng và điểm phù hợp là heuristic chưa hiệu chuẩn. Chưa có dataset kèo đối đầu. Chưa chạy smoke tài khoản Riot hoặc GitHub Actions cho diff M10. Nếu cần thu hồi giao diện, giữ các revision chiến thuật đã lưu cùng bộ đọc finalSheet. [Quyết định D57–D61](docs/DECISIONS.md#m10--10-12-2026)
+
+## Phân tích tuyển thủ · mở rộng hai hàng chờ · 12-12-2026
+
+- **Hồ sơ / đồng bộ.** Queue 420 và 440 có hạng League-V4, lịch sử Match-V5, mẫu, hồ sơ theo vai trò và phân loại HLV riêng. Đã thêm tổng quan, bảng tướng, phân bố vai trò, khung giờ chơi, phong độ và thông thạo toàn tài khoản. Hai migration giữ dữ liệu cũ ở queue 420, đã áp dụng lên PostgreSQL localhost và DB test tách biệt.
+- **API thật.** Chạy `node node_modules/vitest/vitest.mjs run --config vitest.live.config.ts tests/live/ranked-profile.test.ts --reporter=verbose --disableConsoleIntercept` với `Số 10 Cổ Điển#4204` (VN2). Mỗi queue trả 1 ID, lưu 1 trận, phân tích 1 trận và có timeline. Test kiểm tra bản chụp hạng và thông thạo, dọn workspace riêng ở DB test. Cỡ mẫu này chỉ xác minh đường đi dữ liệu.
+- **Kiểm tra tại máy.** `npm run lint`, `npm run typecheck`, `npm run build` thành công. `npm test` đạt 65/65; một lần chạy đồng thời với build bị timeout 5 giây ở test hash mật khẩu, chạy riêng lại đạt với timeout cũ. `npm run test:integration` đạt 42/42; driver pg có cảnh báo deprecation. `npm run test:e2e` đạt 16/16 Chromium trên production build. Test hồ sơ xác minh Flex rỗng rồi có trận, bảng KDA, chuyển lại Solo/Duo, phân trang, chỉnh phân loại, ảnh desktop/mobile và chiều rộng ở 390 px. Đã xác nhận tab Flex hiển thị trên dev server localhost sau khi nạp lại Prisma Client.
+- **Tham khảo và giới hạn.** Bốn URL OP.GG được cung cấp trả HTTP 403 qua Chromium. Dùng các hồ sơ OP.GG công khai được lập chỉ mục để đối chiếu cấu trúc tổng quan và phong cách. Kết quả kiểm thử ở trên là tại máy. [Quyết định D62–D64](docs/DECISIONS.md#hồ-sơ-tuyển-thủ-hai-hàng-chờ--12-12-2026)
+
+## Giao diện phong cách theo ảnh tham chiếu · 12-12-2026
+
+- Bổ sung 173 ảnh tướng Data Dragon 16.24.1, icon vị trí Riot và nguồn assets. Ảnh được dùng trong bảng, bể tướng, thông thạo và lịch sử. ID ngoài catalog có ký hiệu thiếu ảnh.
+- Tổng quan dùng năm ô chỉ số, bố cục hai cột, so sánh 20 trận gần nhất với toàn mẫu, bên xanh/đỏ, phân bố vai trò, nhóm tướng, mức tập trung top 1/3/5 và biểu đồ ngày/khung giờ UTC+7.
+- Bảng có 14 cột sắp xếp tăng/giảm qua nút header, aria-sort, hàng tổng cố định ở đầu và cột tên ghim khi cuộn. Giá trị thiếu đứng cuối ở cả hai chiều. Multikill và side đọc tương thích snapshot cũ. [Quyết định D65](docs/DECISIONS.md)
+- Lint, typecheck và production build exit 0. Unit 66/66 và integration 42/42 đạt khi chạy tuần tự. Lần chạy đồng thời với build gặp timeout hash/seed/sync 5 giây; hai workspace fixture bị gián đoạn đã được dọn riêng ở DB test để chạy lại, giữ timeout và assertion gốc.
+- Chromium toàn bộ 16/16 đạt. Ca analytics kiểm tra tải PNG thật, header tăng/giảm theo tên và số trận, phím Enter, hàng tổng, toggle tỷ lệ thắng, hai queue, ảnh desktop/mobile và không tràn trang ở 390 px. Đã đọc ảnh desktop để đối chiếu bố cục. Một lần E2E phát hiện click tính hồ sơ trước khi chuyển tab hoàn tất; test được sửa để chờ heading và URL của tab đích.
+- Chỉ số hiển thị trong cửa sổ đã nhập/tính. Side và multikill thiếu ở snapshot cũ hiện chưa rõ; tính lại hoặc đồng bộ lại theo D65 để bổ sung. Chưa chạy live Riot mới cho thay đổi giao diện này.
+- Sau chỉnh thanh tỷ trọng vai trò/bên, build exit 0 và chạy lại riêng Chromium analytics đạt 1/1. Ảnh cuối lưu tại test-results/player-analytics-calculate-03a1d-dence-on-desktop-and-mobile/analytics-desktop.png và analytics-mobile.png. git diff --check đạt.
+
+## Luồng thao tác chuẩn bị cặp đấu · 12-12-2026
+
+- Thêm /coach/preparations để chọn đối thủ, tạo hồ sơ và tiếp tục 50 hồ sơ gần nhất của HLV; thêm /coach/preparations/:id với bảy bước, trạng thái từ bản ghi thật, dữ liệu tuyển thủ hai đội và đường dẫn sang các màn hình nghiệp vụ.
+- Nối trang tiến độ với menu, trang đội, scouting, đội hình, chiến thuật, draft và bản cuối. Các bước dữ liệu yêu cầu HLV kiểm tra mẫu và thời điểm. Dùng lại API hiện có cùng kiểm tra quyền owner.
+- Typecheck, lint và production build đã đạt. Ca E2E được mở rộng để tạo hồ sơ bằng giao diện, kiểm tra bước draft chưa mở khi chưa chốt đội hình, và trở lại hub để mở bản cuối. Lần đầu phát hiện nhãn select chưa tách rõ, đã dùng htmlFor/id; lần tiếp theo phát hiện thanh điều hướng đẩy catalog draft khỏi viewport, đã thu gọn vào header. Giữ các assertion viewport và nghiệp vụ.
+- Sau sửa, toàn bộ Chromium đạt 16/16 trên production build. Ca draft tạo hồ sơ qua màn hình mới, hoàn tất draft, lưu bản cuối, trở lại trang tiến độ và mở lại đúng URL bản cuối; kiểm tra không tràn trang và ảnh preparation-workflow-mobile.png ở 390 px. Đây là luồng DEMO/fixture. Chưa chạy lại luồng Riot thật hoặc bộ unit/integration cho thay đổi điều hướng này.
+
+## Thanh điều hướng cố định · 12-12-2026
+
+- Tách Sidebar dùng pathname, đánh dấu aria-current cho mục và trang con. Thêm logo, icon, trạng thái hover/focus, tài khoản thu gọn email và active có vạch sáng.
+- Desktop sticky cao 100dvh, cuộn nội bộ khi cần. Mobile chuyển thanh ngang sticky phía trên. Giữ cùng các đường dẫn nghiệp vụ. Quyết định D67.
+- npm run lint và npm run build đạt; build kiểm tra TypeScript thành công. npm run test:e2e đạt 16/16. Ca roster kiểm tra active ở trang đội/tuyển thủ con, chỉ một mục active, scrollY dương và sidebar vẫn y=0, không tràn ngang ở 390 px. Đã xem ảnh sidebar-desktop.png và sidebar-mobile.png trong test-results/roster-opens-private-manag-0f2b6--profile-from-the-directory/.
+- git diff --check đạt. Các ca chạy trên workspace fixture trong DB test. Chưa chạy lại unit/integration cho thay đổi bố cục này.
+
+## Thu gọn phân tích tuyển thủ theo dữ liệu · 12-12-2026
+
+- Ẩn cột hoàn toàn thiếu dữ liệu (gồm multikill), giữ giá trị 0. Sắp xếp lưu tên cột để không lệch khi danh sách cột thay đổi.
+- Ẩn ô điểm/độ ổn định chưa tính được, các trục/giai đoạn/trace thiếu dữ liệu; vai trò chưa có trận chỉ hiện trạng thái rỗng và thao tác tính lại. Thu gọn phần thông thạo, ẩn tổng quan hạng chưa đồng bộ và khối bên/nhóm tướng không có bằng chứng. Cỡ mẫu, coverage/confidence và dữ liệu nguồn tiếp tục hiển thị.
+- Production build (bao gồm TypeScript) exit 0. Chromium analytics đạt 1/1, kiểm tra cột multikill và DPM bị ẩn ở mẫu thiếu dữ liệu, radar/giai đoạn rỗng, đổi queue/vai trò, sắp xếp, chỉnh phân loại, desktop và mobile. Không chạy lại unit/integration hoặc Riot live cho thay đổi hiển thị này.
+- npm run lint đạt; git diff --check được kiểm tra sau khi dọn khoảng trắng.
+
+## Giữ vị trí cuộn khi cập nhật nội dung · 12-12-2026
+
+- Tab hàng chờ/vai trò/nguồn, lịch sử và phân trang dùng scroll=false; áp dụng cho hồ sơ cầu thủ, phân tích, roster, scouting, đội hình, phiên bản chiến thuật, ván series và kịch bản draft. Tạo/nhân bản kịch bản trên bàn draft giữ vị trí cuộn.
+- Form bộ lọc đội hình dùng QueryForm với router.push trong transition, giữ query và thông báo pending. Cập nhật phân tích cũng dùng transition. Dùng lại API và công thức.
+- npm run lint và production build exit 0. Regression analytics xác nhận scrollY trước/sau đổi vai trò lệch dưới 8 px. Regression đội hình xác nhận marker của document còn sau áp dụng bộ lọc, chứng minh client navigation. Chạy riêng hai ca đạt 2/2.
+- Lần chạy toàn bộ đầu tiên có 15/16 đạt; test đội hình bấm chọn cặp từ dữ liệu cũ khi bộ lọc còn đang cập nhật. Đã sửa test chờ URL và nguồn DEMO hiện tại rồi mới thao tác. Chưa chạy unit/integration hoặc Riot live cho thay đổi điều hướng.
+- Kiểm tra toàn bộ cuối cùng đạt 16/16 Chromium. Một lượt trước đó gặp ECONNRESET khi đọc API trong ca đội hình, chạy lại toàn bộ với assertion giữ nguyên đạt. git diff --check đạt.
+
+## Radar luôn hiển thị · 12-12-2026
+
+- Hiển thị khung năm trục cho dữ liệu đủ, thiếu một phần và rỗng. Chấm chỉ xuất hiện với score khác null, bao gồm giá trị 0. Đa giác và vùng tô chỉ xuất hiện khi đủ năm trục. Hiển thị n/5 trục và các giá trị/nhãn thiếu tương ứng.
+- npm run lint và production build (gồm TypeScript) đạt. Chromium analytics đạt 1/1, gồm năm nhãn trục với mẫu Flex thiếu timeline, radar đầy đủ, vai trò MID rỗng có 0/5, giữ scroll khi chuyển vai trò và kiểm tra mobile. Chưa chạy lại unit/integration hoặc Riot live cho thay đổi trình bày.
+
+## Card thông thạo tướng · 12-12-2026
+
+- Thay danh sách chữ bằng lưới ba ô tướng có chân dung, khung, crest, cấp thật và điểm. Thêm metadata tài khoản, ngày cập nhật và thanh thao tác. Giữ các trạng thái rỗng và nút cập nhật Riot.
+- Build gồm TypeScript đạt. Chromium analytics đạt 1/1, kiểm tra 3 ô, cấp 43, điểm 0, tải chân dung/crest, không tràn ở 390 px và ảnh mastery-desktop.png/mastery-mobile.png. Đã đọc trực tiếp cả hai ảnh. Fixture dùng workspace DB test. Không chạy Riot live hoặc unit/integration mới.
+- npm run lint và git diff --check đạt.
+
+## Vùng xanh radar thiếu trục · 12-12-2026
+
+- Vẽ đa giác từ các tọa độ có score khi có từ ba trục, giữ nhãn thiếu dữ liệu. Trường hợp một/hai trục vẽ điểm/đường nối.
+- Lint, build (gồm TypeScript), git diff --check và E2E analytics 1/1 đạt. Fixture 3/5 trục kiểm tra đa giác có đúng ba đỉnh, tạo radar-partial-filled.png và đã đọc ảnh để xác nhận vùng tô. Không chạy lại unit/integration hoặc Riot live.
+
+## Card bảy chỉ số hiệu suất · 12-12-2026
+
+- Thêm radar bảy trục bên trái, các giá trị/thanh và cỡ mẫu bên phải theo ảnh tham chiếu. Tái sử dụng số liệu từ rankedOverview của nguồn, queue, patch và cửa sổ hiện hành. Các công thức và trần biểu diễn nằm trong phần giải thích của card, phiên bản performance-display-1.0.0.
+- Production build gồm TypeScript đạt; unit 67/67 đạt. Chromium analytics 1/1 đạt, so DPM hiển thị với API profiles, bảy metric, bảy thanh khi đủ dữ liệu, vùng tô và ảnh performance-desktop.png/performance-mobile.png. Đã đọc ảnh desktop và mobile. Các ảnh dùng fixture.
+- Smoke Riot thật với Số 10 Cổ Điển#4204 đạt 1/1 trong DB test: queue 420 và 440 mỗi queue nhập/phân tích một trận có timeline. Kiểm tra luồng đồng bộ và hồ sơ, cỡ mẫu chỉ phục vụ smoke. Không chạy lại toàn bộ integration/E2E cho thay đổi này.
+- npm run lint và git diff --check đạt.
+
+## Bố cục card phân tích gọn · 12-12-2026
+
+- Chuyển cụm card sang hai cột độc lập desktop, xếp liên tục theo chiều dọc từng cột; mobile một cột. Thu gọn padding, font, khoảng cách, radar và tile thông thạo. Bảng tướng chuyển sau cụm biểu đồ.
+- Production build gồm TypeScript đạt. Chromium analytics 1/1 đạt; thêm kiểm tra boundingBox xác nhận card nằm hai cột tại 1280 px, kiểm tra mobile 390 px không tràn và giữ scroll khi đổi vai trò. Ảnh analytics-desktop.png/analytics-mobile.png được tạo; đã đọc ảnh để chỉnh lại phương án còn dư khoảng trống ở bước đầu.
+- Chưa chạy lại unit/integration, toàn bộ E2E hoặc Riot live cho thay đổi trình bày này.
+- npm run lint và git diff --check đạt.
+
+## Tính lại Mục tiêu với bằng chứng một phần · 12-12-2026
+
+- player-1.2.0 dùng tỷ lệ tham gia mục tiêu trong các sự kiện đánh giá được, loại riêng sự kiện thiếu assists. Bổ sung trace tùy chọn cho snapshot cũ và giải thích công thức trên UI.
+- Unit 68/68, integration 42/42 và build gồm TypeScript đạt. Regression kiểm tra sự kiện thiếu assists, mảng assists rỗng, tự kết liễu, mục tiêu đối thủ, tất cả unknown và 0 quan sát được.
+- Đã tính lại đúng 15 profile hiện có trong DB localhost esports_coach, giữ bộ lọc từng role/source/queue và overrides. Dùng transaction khóa cầu thủ mỗi hồ sơ; objective có điểm tăng từ 5 lên 13. Tính lại từ trận lưu, không gọi Riot và không sửa bản chốt chiến thuật. Script tạm được xóa sau khi chạy thành công.
+- Chromium analytics 1/1 và lint các file thay đổi đạt. npm run lint toàn repo thất bại vì 4 cảnh báo unused-vars trong .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs ngoài diff công thức. git diff --check đạt.
+
+## Bỏ Cửa sổ phân tích · 12-12-2026
+
+- Xóa card và Recalculate khỏi UI phân tích. Đồng bộ từ hồ sơ tự gọi tính/lưu RIOT với queue vừa chạy, count đang chọn, patch null khi COMPLETED/PARTIAL; nếu tính thất bại hiển thị lỗi và hướng dẫn thử lại đồng bộ.
+- Build gồm TypeScript đạt. Chromium analytics và sync đạt 2/2; sync regression kiểm tra 5 hồ sơ vai trò được tạo tự động sau lần sync fixture rỗng. Lint file thay đổi đạt. Lint toàn repo còn 4 unused-vars trong runtime hook .github/modernize ngoài thay đổi. Chưa chạy lại unit/integration hoặc Riot live.
+
+## Định dạng bảng tướng theo ảnh · 12-12-2026
+
+- Định dạng cột thứ tự, ảnh, hàng tổng Σ, thanh thắng/thua xanh/đỏ có số, tỷ lệ thắng gộp cột Đã chơi, KDA x:1 với K/D/A và KP dòng dưới, DPM với tỷ trọng sát thương. Duy trì sắp xếp cột và giá trị thiếu ở cuối, có thanh xám khi kết quả chưa rõ.
+- Build gồm TypeScript, lint file sửa và Chromium analytics 1/1 đạt. Test kiểm tra thứ tự hiển thị theo số trận, hàng tổng, tên tăng/giảm bằng chuột/phím, ảnh tải đúng, mobile không tràn ngang và các nghiệp vụ phân tích hiện hành. Chưa chạy unit/integration hoặc Riot live cho thay đổi format.
+
+## Thu gọn card Hiệu suất theo vai trò · 12-12-2026
+
+- Đổi UI thành các ô số, badge độ tin cậy, nguồn và tên hàng chờ. Giữ số trận ngay trên card, đưa thông tin kỹ thuật vào Chi tiết dữ liệu có thể mở bằng bàn phím.
+- Build gồm TypeScript, lint file sửa và E2E analytics 1/1 đạt. Test mở/đóng chi tiết, kiểm tra dữ liệu ẩn/hiện và ảnh role-performance.png đã đọc. Ca đầu thất bại do nhãn queue cũ, đã cập nhật expectation theo nhãn mới. Không chạy unit/integration hoặc Riot live cho thay đổi format.
+
+## Thống nhất thời điểm hiển thị · 12-12-2026
+
+- Dùng formatDateTime trên các màn hình và bản in, HH:mm dd/MM/yyyy theo giờ Việt Nam. User đã sửa dấu phân cách giờ từ / sang :. Trường không hợp lệ/rỗng hiện dấu gạch.
+- Unit 69/69 và build gồm TypeScript đạt sau sửa dấu :. Regression kiểm tra 00:05 ngày kế tiếp theo UTC+7, padding số, Date input và input rỗng/không hợp lệ. Lint src/app/coach và formatter/test đạt.
+- Toàn bộ Chromium đạt 16/16 trước chỉnh dấu giờ; ca analytics được chạy lại trên build cuối. Không chạy integration hoặc Riot live cho thay đổi định dạng.
+
+## Icon thông tin card phân tích · 12-12-2026
+
+- Thêm InfoTip cho các card tổng quan, phong độ, hoạt động, vai trò, thông thạo, hiệu suất, giai đoạn, bảng tướng, bể tướng và bằng chứng. Card Chỉ số hiệu suất chuyển icon công thức sang tooltip hover/focus/click thống nhất.
+- Build gồm TypeScript và lint analytics/test đạt. Chromium analytics 1/1 đạt, kiểm tra hover giải thích, focus/Escape, card và các luồng desktop/mobile hiện có. Lần build đầu lỗi biến info trùng tên TestInfo trong test; đã đổi tên cardInfo và chạy lại build/test thành công. Không chạy unit/integration hoặc Riot live cho thay đổi trình bày.
+
+## Card hạng Riot · 12-12-2026
+
+- Card hạng có huy hiệu Riot, tên bậc tiếng Việt, division, LP, thắng/thua, tỷ lệ thắng và thời gian cập nhật. Dùng chung hồ sơ và analytics, phân biệt Solo/Duo/Flex và chưa đồng bộ/chưa xếp hạng.
+- Build gồm TypeScript, lint file sửa và E2E analytics/sync 2/2 đạt. Fixture Kim Cương II kiểm tra tên Kim Cương 2, 65 LP, 335T/325B cho 51%, ảnh tải thành công; rank-card.png đã đọc. Dùng 10 PNG chính thức Riot lưu cục bộ. Không chạy unit/integration hoặc Riot live mới.
+
+## Khoảng cách tổng quan và hạng · 12-12-2026
+
+- Tách RankCard khỏi khối summary-head, tạo gap 14px, chỉnh padding/căn hàng và line-height cho dãy KPI, phân cách số liệu thắng/thua trong card rank.
+- Build gồm TypeScript, lint file sửa và E2E analytics 1/1 đạt. Regression đo khoảng cách giữa summary và rank >=12px ở mobile, tiếp tục kiểm tra rank và toàn luồng phân tích. Ca đầu đo boundingBox khi route đang cập nhật bị null; đã đổi sang expect.poll đo cùng lượt DOM, giữ tiêu chí khoảng cách. git diff --check đạt. Chưa chạy unit/integration hoặc Riot live.
+
+## Thanh tiến trình chuẩn bị trận · 12-12-2026
+
+- Thay bảy card hướng dẫn bằng đường tiến trình ngang và bảy mốc tròn. Highlight mốc hiện tại theo dữ liệu hồ sơ; bấm mốc để xem nội dung và liên kết của bước, không thay đổi trạng thái nghiệp vụ. Mobile cuộn ngang riêng và tự đưa mốc hiện tại vào vùng nhìn thấy.
+- Production build gồm TypeScript đạt. ESLint page/stepper và tests/e2e/draft.spec.ts đạt; git diff --check đạt. Chromium draft 1/1 đạt trên build cuối (17,6 giây), kiểm tra một aria-current, bước ban đầu Đồng bộ và phân tích, chọn xem bước Đội hình và bước cuối khi hoàn tất. Đã đọc ảnh preparation-workflow-mobile.png: mốc cuối highlight và hiện trong viewport, trang không tràn ngang.
+- Không chạy lại toàn bộ unit/integration/E2E hoặc Riot live cho thay đổi UI này. Không thay đổi điều kiện xác nhận nghiệp vụ hay bản chuẩn bị đã chốt.
+
+## Tab cầu thủ theo đội · 12-12-2026
+
+- Màn Cầu thủ có tab cho từng đội và Các cầu thủ khác; mặc định đội nhà (hoặc đội đầu tiên/nhóm khác khi chưa có đội). Lọc ngay truy vấn server theo roster activeTo=null; nhóm khác bao gồm hồ sơ chỉ còn lịch sử thành viên. listPlayers không truyền bộ lọc vẫn giữ hợp đồng cũ cho API và form roster.
+- Card Dữ liệu tuyển thủ hai đội chỉ tải roster chi tiết đang chọn, giới hạn tab vào cặp đội của preparation đã kiểm tra owner. Tiến trình vẫn kiểm tra ID thành viên/hồ sơ tối thiểu của cả hai đội. Link tab lưu lựa chọn trong URL, scroll=false, prefetch=false để không tự tải danh sách tab chưa bấm. Mobile tab xuống dòng; tên đội/tab đang chọn rõ ràng, hỗ trợ bàn phím.
+- npm run build đạt trên bản cuối, gồm TypeScript. ESLint các file TS/TSX sửa và git diff --check đạt. npm run test:integration -- tests/integration/roster.test.ts đạt 4/4 trong DB test riêng (không có migration chờ), có regression active/historical membership, cầu thủ nhiều đội, chưa có đội và cách ly owner.
+- npm run test:e2e -- tests/e2e/roster.spec.ts tests/e2e/draft.spec.ts đạt 6/6 trên build cuối (22,5 giây). Kiểm tra danh sách chỉ xuất hiện ở tab đúng, reload giữ lựa chọn, keyboard Enter, từ chối team khác owner, luồng roster/draft/final hiện hành và mobile không tràn trang. Đã đọc ảnh player-team-tabs-desktop.png, player-team-tabs-mobile.png và preparation-team-tabs.png (fixture DEMO). Sau xem ảnh đã sửa CSS nav ghi đè display và tab mobile bị cắt, build/test lại thành công.
+- Không chạy toàn bộ unit/integration/E2E hoặc Riot live cho thay đổi này; không sửa schema, không reset DB thật. Không chạy lại lint toàn repo (4 unused-vars tại runtime hook .github/modernize đã ghi ở các mục trước); chỉ xác nhận lint file trong phạm vi thay đổi.
+
+## Tab hàng chờ và ảnh tướng lịch sử · 12-12-2026
+
+- Hồ sơ cầu thủ dùng hai tab ngang có nền/viền xanh, chữ đậm và vạch dưới cho hàng chờ hiện tại; aria-current và điều hướng giữ scroll như trước. Danh sách trận gần nhất có chân dung tướng 44 px từ bộ Data Dragon nội bộ 16.24.1, dùng chung ChampionPortrait và fallback ? khi chưa có ảnh; giữ tên tướng/vai trò, patch, thời điểm, thời lượng và trạng thái timeline.
+- npm run build (gồm TypeScript), ESLint page.tsx/tests/e2e/sync.spec.ts và git diff --check đạt. npm run test:e2e -- tests/e2e/sync.spec.ts đạt 1/1 (11 giây) trên production build. Regression fixture hai queue xác nhận aria-current đổi đúng, nền tab khác nhau, ảnh Aatrox/Galio đúng ID và tải thành công, đổi queue thay danh sách, mobile 390 px không tràn. Đã đọc player-history-desktop.png và player-history-mobile.png.
+- Kiểm thử dùng DB test và fixture offline; không gọi Riot live. Không chạy lại unit/integration hoặc toàn bộ E2E vì chỉ đổi trình bày và tái dùng dữ liệu hiện có.
+
+## Avatar, cấp tài khoản và hai hạng · 12-12-2026
+
+- AccountOverview dùng chung ở Hồ sơ cầu thủ và Phân tích tuyển thủ (nguồn RIOT), avatar kèm huy hiệu cấp bên trái và hai RankCard Solo/Duo + Linh hoạt bên phải. Desktop hai rank cùng hàng; màn hẹp xếp hai rank cạnh avatar. Theo yêu cầu sau đó đã bỏ dòng mô tả Ảnh đại diện và cấp độ toàn tài khoản. Giữ nút Cập nhật tài khoản Riot; tab queue chỉ đổi phân tích/đồng bộ/lịch sử bên dưới, hai hạng không đổi theo tab.
+- Bổ sung profileIconId vào schema Summoner và snapshot JSONB hiện có, không migration. Snapshot cũ vẫn đọc được; lần cập nhật thủ công đầu tiên bổ sung ID icon dù cache cũ còn 15 phút. Snapshot mới giữ cache như trước. Icon thiếu/CDN lỗi hiển thị ? và giữ cấp thực tế, không tự điền ảnh hay cấp mẫu. Ảnh từ Data Dragon 16.24.1; fixture icon 29 có nguồn trong tests/fixtures/riot-profile-icon-SOURCE.md.
+- npm run build gồm TypeScript đạt trên bản cuối. ESLint các file TS/TSX sửa và git diff --check đạt. npm run test -- tests/unit/riot.test.ts đạt 11/11, kiểm tra ID 0, thiếu/null, âm và số lẻ. npm run test:integration -- tests/integration/player-analytics.test.ts đạt 3/3 trong DB test, gồm lưu icon từ adapter, nâng snapshot cũ và cache chỉ gọi nguồn một lần, chặn owner khác.
+- npm run test:e2e -- tests/e2e/sync.spec.ts tests/e2e/player-analytics.spec.ts đạt 2/2 trên build cuối (18,4 giây). Kiểm tra hai rank, avatar tải đúng, cấp 734, thứ tự bố cục desktop, badge mobile không xuống dòng, không tràn, ảnh tải lỗi vẫn giữ cấp, analytics/mastery và luồng queue hiện hành. Đã đọc ảnh desktop/mobile và rank-card.png của analytics; sửa xung đột tên class avatar với sidebar và badge wrap sau xem ảnh, chạy lại thành công.
+- Browser/API dùng fixture offline; ảnh Riot thật được tải một lần làm fixture kiểm thử. Không chạy Riot API live bằng key hoặc cập nhật tài khoản thật. Không chạy lại toàn bộ unit/integration/E2E hay lint toàn repo cho phạm vi này.
+
+## Xác minh Riot trước khi tạo hồ sơ · 12-12-2026
+
+- POST /players và nhánh tạo mới của POST /teams/:id/roster đi qua verified.ts: Account-V1 tìm PUUID, Summoner-V4 kiểm tra LoL PC ở platform đã chọn và lấy icon/cấp, League-V4 lấy hai hạng. Chỉ mở transaction tạo hồ sơ sau khi các bước cần thiết thành công; metadata được lưu cùng hồ sơ/membership. Hồ sơ chưa xếp hạng vẫn tạo, entry=null riêng từng queue. Đội khác owner bị từ chối trước khi gọi Riot; thêm hồ sơ đã có vào roster giữ quy tắc cũ.
+- PUUID từ Riot là nguồn chuẩn; không chấp nhận PUUID client không khớp. Form mới bỏ ô PUUID thủ công, thông báo xác minh và trạng thái Đang xác minh tài khoản Riot. 404 Riot ID/máy chủ trả 422 với lý do riêng; thiếu key/auth/timeout/5xx báo lỗi, không có hồ sơ một phần; 429 giữ thông tin chờ từ adapter/rate gate. API schema không nhận snapshot do client gửi. Persistence primitive phục vụ fixture/import nội bộ, không có cờ bỏ qua xác minh trong ứng dụng.
+- Khi tạo chỉ đọc identity/summoner/rank, chưa tải mastery. Nút cập nhật thông thạo được phép lấy tiếp khi snapshot mastery=null; snapshot có mastery vẫn cache 15 phút. Không tự nhập trận hay tính analytics trong tạo mới.
+- npm run build, npm run typecheck, ESLint các file TS/TSX trong diff và git diff --check đạt. npm run test đạt 70/70; npm run test:integration đạt 57/57 (11 file), gồm 14 ca đăng ký mới: tồn tại/chưa xếp hạng, 404/401/403/429/5xx/timeout/key thiếu, platform sai, giả PUUID, thiếu icon, concurrency duplicate, roster đầy rollback và route không nhận metadata client.
+- npm run test:e2e đạt 17/17 (40,1 giây). Lần đầu 16 đạt/1 lỗi selector alert khớp cả Next route announcer; sửa selector đúng lỗi form và chạy lại toàn bộ thành công. Các ca roster offline dùng fixture ghi rõ cho hồ sơ đã có; thêm ca tạo hồ sơ công khai thiếu key xác nhận lỗi và DB không có bản ghi, giữ dữ liệu form. Kiểm thử HTTP handler thành công dùng adapter Riot giả lập ở integration. Đã đọc registration-verification-error.png.
+- Live: npx vitest run --config vitest.live.config.ts tests/live/player-registration.test.ts đạt 1/1 (2,4 giây), dùng key đã cấu hình và tài khoản VN công khai Số 10 Cổ Điển#4204 người dùng cung cấp trước đó. Xác minh/tạo thật trong esports_coach_test, assert PUUID, icon/cấp và hai rank snapshot; dọn đúng owner smoke sau test, không sửa DB localhost thực. Không log key hay PUUID. Không có migration mới, không triển khai công khai.
+
+## Chỉ sửa Tên hiển thị cầu thủ · 12-12-2026
+
+- Khi chỉnh sửa, PlayerFields disable Game name, Tag line, máy chủ LoL PC và PUUID; chỉ Tên hiển thị được sửa. Form PATCH chỉ gửi displayName. Tạo mới vẫn nhập Riot ID để xác minh như trước.
+- playerPatch strict chỉ nhận displayName bắt buộc, updatePlayer kiểm tra cùng schema rồi cập nhật nguyên tử theo id/owner. Yêu cầu có trường định danh (kể cả kèm displayName) hoặc payload rỗng bị 422 và không lưu một phần. Không thay PUUID/platform, hạng, avatar hay lịch sử.
+- npm run build gồm TypeScript, ESLint file sửa và git diff --check đạt. npm run test:integration -- tests/integration/roster.test.ts tests/integration/scouting.test.ts đạt 14/14. Ca bảo vệ PUUID có dữ liệu cũ được cập nhật theo hợp đồng mạnh hơn: mọi sửa định danh đều 422, dữ liệu giữ nguyên và xóa hồ sơ có lịch sử vẫn 409.
+- npm run test:e2e -- tests/e2e/roster.spec.ts đạt 5/5 (19,6 giây), kiểm tra bốn input bị disable, Tên hiển thị được sửa/lưu qua UI, PATCH các định danh/rỗng/mixed bị từ chối và đọc lại xác nhận dữ liệu không đổi. Build đầu bắt được test scouting còn dùng contract cũ; cập nhật assertion mới và chạy lại build/test thành công.
+- Không chạy lại toàn bộ unit/integration/E2E hoặc Riot live cho thay đổi chỉnh sửa hồ sơ này.
+
+## Làm rõ input khóa và thu gọn hồ sơ · 12-12-2026
+
+- PlayerFields dùng class riêng: input disable nền xám, chữ/label dịu, viền nét đứt, icon ổ khóa SVG và con trỏ not-allowed. Không thêm text giải thích, chỉ Tên hiển thị giữ kiểu nhập thông thường. Bỏ card Định danh Riot theo yêu cầu; nhãn ô định danh trong form đổi thành PUUID, bỏ (nếu biết).
+- Build gồm TypeScript và ESLint forms/page/test đạt trên bản cuối; git diff --check đạt. npm run test:e2e -- tests/e2e/roster.spec.ts đạt 5/5 (19,8 giây). Cập nhật locator nhãn PUUID và xác nhận card Định danh Riot không còn; tiếp tục kiểm tra input disabled, lưu tên và backend từ chối sửa định danh. Đã xem ảnh sidebar-mobile.png để kiểm tra nền/viền/icon của các ô khóa.
+- Không chạy unit/integration, toàn bộ E2E hay Riot live cho thay đổi CSS/nhãn/xóa card này.
+
+## UI/UX chung: danh sách, card, nút và mở/thu · 12-12-2026
+
+- Theo plans/UI-polish.md, thêm polish.css giới hạn @media screen trong layout quản lý: thống nhất typography, spacing, card/header, field focus/disabled, nút form/chính/phụ/nguy hiểm, trạng thái lỗi và thành công. Sidebar đổi glyph sang SVG nét đồng bộ. Login/không gian HLV dùng coach.css riêng, không thay auth.
+- Directory dùng chung ở Cầu thủ, Danh sách đội, Chuẩn bị và Đồng bộ: hàng bấm cả vùng, initial, tên/metadata/badge, trạng thái rỗng, tìm kiếm client không phân biệt hoa/dấu/đ, clear trả focus và số kết quả. Chỉ tìm trong dữ liệu hiện đã tải; tab đội vẫn truy vấn server có owner. Prep giới hạn 50 bản gần nhất như cũ, UI công bố giới hạn. Không thêm phân trang hay gọi API khác.
+- Roster có badge vai trò/icon, thành viên theo card; dữ liệu hai đội có nút link dạng phụ. Details native có dấu xoay open/closed, viền/nền/focus và vùng summary lớn hơn, giữ mở/đóng bằng bàn phím. Chỉ DeleteForm mang cảnh báo đỏ, không tô cảnh báo mục Quản lý vai trò chỉ vì chứa nút rút khỏi đội.
+- Đồng bộ lớp trình bày trên analytics, bảng lineup, scouting, tactics và Draft Studio; giữ màu side, dữ liệu thiếu, nhãn DEMO, chứng cứ và tương tác thật. CSS mới chỉ screen, bản in giữ stylesheet hiện hành. Không sửa engine, ownership/API/DB, không thêm dịch vụ hay dependencies, không reset dữ liệu.
+- npm run build gồm TypeScript đạt; ESLint tất cả TS/TSX sửa và git diff --check đạt. Lượt E2E đầu đạt 17/17 với 4 workers. Sau chỉnh cảnh báo disclosure và thêm regression tìm không dấu + mở lại preparation từ Directory, lượt 4 workers đạt 16/17, analytics quá timeout tổng 30 giây (không có assertion nghiệp vụ báo sai).
+- Chạy lại nguyên bộ bằng npm run test:e2e -- --workers=2 đạt 17/17 (1,5 phút); analytics 18,1 giây. Không tăng timeout, bỏ test hay thay assertion để né lỗi. 4 workers còn biến động thời gian trên máy đang dùng, ghi nhận rõ thay vì nhận lượt đó passed.
+- Regression mới kiểm tra tìm/không kết quả/clear trả focus, lọc tên đội không dấu, chọn team/reload, dùng Enter mở details và điều hướng lại preparation từ hàng danh sách. Bộ cũ tiếp tục kiểm tra roster/analytics/scouting/tactics/Standard/Fearless/sync/auth và PDF.
+- Đã đọc ảnh danh sách cầu thủ desktop/mobile, roster desktop, analytics desktop, lineup mobile, preparation-directory.png, login-desktop.png và draft-desktop.png. Ảnh chỉ dùng fixture DEMO; không thay dữ liệu thật để dựng UI. Không chạy lại unit/integration hoặc Riot live vì không đổi logic domain/adapter/persistence.
+
+## Theme teal với bảng màu người dùng · 12-12-2026
+
+- Tạo src/app/theme.css làm nguồn token chung theo ảnh: đỏ #d40000, vàng #e49600, teal #1d4144, tím #b009bd, xanh #1794cb. Mã màu được chọn theo ảnh tham chiếu (không có mã hex do người dùng cung cấp). Bề mặt dùng sắc độ tối của teal, xanh cho hành động/lựa chọn/biểu đồ, tím nhấn card/nhận diện, vàng cho DEMO/cảnh báo, đỏ cho lỗi/nguy hiểm và side RED; text dùng tint sáng để đọc rõ.
+- Chuyển literal màu trên các stylesheet coach (management/polish/login/analytics/lineup/scouting/tactics/draft/final) sang token semantic, giữ alpha bằng color-mix. Globals nối token Tailwind cho landing/login và body; radar Recharts/SVG dùng cùng token. Ảnh tướng/avatar/huy hiệu giữ màu tài sản thật. Side BLUE/RED và icon input khóa vẫn phân biệt; bản in vẫn dùng trắng/đen hiện hành.
+- npm run build gồm TypeScript đạt, ESLint radar.tsx và git diff --check đạt. Kiểm tra static không có theme token thiếu định nghĩa. Tính độ tương phản token: text nền 15,45:1; muted trên card 7,02:1; link trên card 7,32:1; chữ nút chính 5,06:1. Đây là kiểm tra các cặp token, không phải tuyên bố audit WCAG toàn ứng dụng.
+- npm run test:e2e -- --workers=2 đạt 17/17 (1,4 phút) trên build cuối, bao gồm chức năng, mobile không tràn, ảnh thực và luồng in PDF. Đã xem login-desktop.png, draft-desktop.png, player-team-tabs-mobile.png, performance-desktop.png của fixture để kiểm tra màu thực tế.
+- Không chạy lại unit/integration hoặc Riot live vì chỉ thay theme và màu radar. Không đổi API/DB/engine, không reset dữ liệu hay triển khai công khai.
+
+## Thử theme vàng đất / tím than · 13-12-2026
+
+- Đổi token tập trung tại theme.css theo ảnh palette mới: nâu #783f04, vàng đất #d59440, kem #fff4bd, tím than #25213f, olive #c4c6a8. Giữ nền dark, card tím, chữ kem/olive, nút/tab/biểu đồ vàng; semantic side BLUE tách riêng để không bị đổi thành vàng, RED dùng đỏ đất. Giữ bố cục và dữ liệu, không đổi ảnh Riot hay print.
+- npm run build gồm TypeScript đạt trên bản cuối; git diff --check đạt. npm run test:e2e -- --workers=2 đạt 17/17 (1,5 phút) sau thay palette. Sau đó chỉ sửa màu chữ ::selection thành tối trên vàng và build lại đạt; không chạy lại E2E cho một rule selection đó.
+- Đã xem login-desktop.png, player-team-tabs-mobile.png và performance-desktop.png: màu thực tế hiển thị đúng hướng palette, layout mobile giữ nguyên. Tính contrast token: cream/midnight 13,84:1, olive/midnight 8,76:1, nút chính 6,49:1, link/card 8,40:1; không tuyên bố audit accessibility toàn hệ thống.
+- Không chạy lại unit/integration/Riot live hoặc ESLint vì chỉ sửa CSS token. Không sửa DB/API/domain, không deploy. Quyết định D90 thay palette D89.

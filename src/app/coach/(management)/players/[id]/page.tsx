@@ -1,4 +1,9 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
+import { AccountOverview } from "../account-overview";
+import { ChampionPortrait } from "./analytics/champion-portrait";
+import { notFound } from "next/navigation";
+import { rankedQueueQuery } from "@/modules/analytics/contracts";
 import { readPlayer } from "@/modules/players/service";
 import { ownedPage, pageCoach } from "../../access";
 import { getDb } from "@/lib/db";
@@ -7,17 +12,21 @@ import { matchHistory } from "@/modules/sync/history";
 import { SyncPanel } from "./sync-panel";
 import { PlayerForm, DeleteForm } from "../../forms";
 
-export default async function PlayerPage({ params }: PageProps<"/coach/players/[id]">) {
+export default async function PlayerPage({ params, searchParams }: PageProps<"/coach/players/[id]">) {
   const { id } = await params;
+  const query = rankedQueueQuery.safeParse((await searchParams).queueId);
+  if (!query.success) notFound();
+  const queueId = query.data;
+  const queueName = queueId === 420 ? "Solo/Duo" : "Linh hoạt";
   const player = await ownedPage(id, readPlayer);
   const { id: ownerId } = await pageCoach();
-  const [latest, history] = await Promise.all([new SyncService(getDb()).latest(ownerId, id), matchHistory(ownerId, id, 1, 5)]);
-  const rank = player.soloRank;
+  const [latest, history] = await Promise.all([new SyncService(getDb()).latest(ownerId, id), matchHistory(ownerId, id, 1, 5, queueId)]);
   return <>
     <header><p className="team-type">Hồ sơ cầu thủ</p><h1>{player.displayName}</h1>
       <p>{player.gameName}#{player.tagLine} · {player.platform}</p>
-      <Link href={"/coach/players/"+id+"/analytics"}>Phân tích theo vai trò →</Link>
+      <Link href={"/coach/players/"+id+"/analytics?queueId="+queueId}>Phân tích theo vai trò →</Link>
     </header>
+    <AccountOverview player={player} />
     <div className="columns"><div className="stack">
       <section className="panel"><h2>Đội và vai trò hiện tại</h2>
         {!player.rosters.length && <p className="muted">Chưa có đội đang hoạt động.</p>}
@@ -28,19 +37,18 @@ export default async function PlayerPage({ params }: PageProps<"/coach/players/[
           <p className="flex-role">Vai trò phụ · {entry.eligibleRoles.filter((r) => r !== entry.primaryRole).join(", ") || "Chưa khai báo"}</p>
         </div>)}
       </section>
-      <section className="panel"><h2>Định danh Riot</h2><p>PUUID · {player.puuid ?? "Chưa có PUUID"}</p></section>
-      <section className="panel"><h2>Hạng Solo/Duo</h2>
-        <p>{rank?.entry ? rank.entry.tier + " " + rank.entry.rank + " · " + rank.entry.leaguePoints + " LP" :
-          rank ? "Chưa có hạng Solo/Duo." : "Chưa đồng bộ hạng."}</p>
-        {rank && <p className="muted">{rank.platform} · {rank.fetchedAt} (UTC)</p>}
-      </section>
-      <SyncPanel playerId={id} latest={latest} opponent={player.rosters.some((r) => r.team.kind === "OPPONENT")} />
-      <section className="panel"><h2>Trận Solo/Duo đã nhập gần nhất</h2>
+      <nav aria-label="Hàng chờ xếp hạng" className="queue-tabs">
+        <Link scroll={false} href="?queueId=420" aria-current={queueId === 420 ? "page" : undefined}>Xếp hạng Đơn/Đôi</Link>
+        <Link scroll={false} href="?queueId=440" aria-current={queueId === 440 ? "page" : undefined}>Xếp hạng Linh hoạt</Link>
+      </nav>
+      <SyncPanel key={queueId} queueId={queueId} playerId={id} latest={latest} />
+      <section className="panel"><h2>Trận {queueName} đã nhập gần nhất</h2>
         {!history.matches.length && <p>Chưa có trận đã đồng bộ.</p>}
-        {history.matches.map(({ match, champion, role }) => <div className="item" key={match.externalMatchId}>
-          <div className="row"><strong>{champion.name} · {role ?? "Chưa rõ vai trò"}</strong><span>Patch {match.patch}</span></div>
-          <p>{match.externalMatchId} · {match.playedAt.toISOString().slice(0, 10)} UTC · {match.durationSeconds} giây</p>
-          <p className="muted">{match.timeline?.status === "AVAILABLE" ? "Đã có timeline" : "Thiếu timeline"}</p>
+        {history.matches.map(({ match, champion, role }) => <div className="item recent-match" key={match.externalMatchId}>
+          <ChampionPortrait id={champion.id} size={44} />
+          <div className="recent-match-info"><div className="row"><strong>{champion.name} · {role ?? "Chưa rõ vai trò"}</strong><span>Patch {match.patch}</span></div>
+          <p>{match.externalMatchId} · {formatDateTime(match.playedAt)} · {match.durationSeconds} giây</p>
+          <p className="muted">{match.timeline?.status === "AVAILABLE" ? "Đã có timeline" : "Thiếu timeline"}</p></div>
         </div>)}
       </section>
     </div><div className="stack">

@@ -146,7 +146,7 @@ export function scoutPlayer(games: Game[], filters: Filters, asOf: string) {
       )
       .map((g) => [g.id, g]),
   );
-  return calculateProfiles(games, filters, asOf)
+  return calculateProfiles(games, { ...filters, queueId: 420 }, asOf)
     .filter((p) => p.sample > 0)
     .map((p) => {
       const evidence = p.history.map((h) => {

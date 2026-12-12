@@ -38,7 +38,8 @@ function participation(
 ) {
   const allied = new Set(game.slots.filter((p) => p.side === self.side).map((p) => p.slot));
   let total = 0,
-    credit = 0;
+    credit = 0,
+    unknown = 0;
   for (const frame of game.frames)
     for (const event of frame.events) {
       if (event.timestamp < start || (includeEnd ? event.timestamp > end : event.timestamp >= end)) continue;
@@ -48,11 +49,15 @@ function participation(
         continue;
       // Only objectives/kills credited to an identified allied participant enter the denominator.
       if (!event.killerId || !allied.has(event.killerId)) continue;
-      if (event.killerId !== self.slot && !event.assistingParticipantIds) return null;
+      if (event.killerId !== self.slot && !event.assistingParticipantIds) {
+        if (!objectives) return { value: null, observed: total, credited: credit, unknown: unknown + 1 };
+        unknown++;
+        continue;
+      }
       total++;
       if (event.killerId === self.slot || event.assistingParticipantIds?.includes(self.slot)) credit++;
     }
-  return ratio(credit, total);
+  return { value: ratio(credit, total), observed: total, credited: credit, unknown };
 }
 function difference(a?: Value, b?: Value) {
   return a != null && b != null ? a - b : null;
@@ -91,22 +96,25 @@ export function timelineMetrics(game: Game, self: Slot, role: Role) {
         ? ratio(gold, (interval.last.timestamp - interval.first.timestamp) / minute)
         : null;
     const inclusive = end === endTime && (phase === "late" || end < (phase === "early" ? 15 : 25) * minute);
-    const kp = participation(game, self, start, end, false, inclusive);
+    const kp = participation(game, self, start, end, false, inclusive).value;
     if (phase === "early") {
       earlyKp = kp;
-      earlyObjectives = participation(game, self, start, end, true, inclusive);
+      earlyObjectives = participation(game, self, start, end, true, inclusive).value;
     }
     return composite([
       { value: normalize(rate, bounds(role, "gpm")), weight: phaseWeights.gold },
       { value: normalize(kp, [0, 1]), weight: phaseWeights.participation },
     ]).score;
   });
-  const objectives = span(game.frames, 0, endTime) ? participation(game, self, 0, endTime, true, true) : null;
+  const objectiveEvidence = span(game.frames, 0, endTime)
+    ? participation(game, self, 0, endTime, true, true)
+    : { value: null, observed: 0, credited: 0, unknown: 0 };
   return {
     phases: phaseScores,
     ...laneDifferentials(game, self, role),
     earlyKp,
     earlyObjectives,
-    objectives,
+    objectives: objectiveEvidence.value,
+    objectiveEvidence,
   };
 }

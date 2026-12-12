@@ -14,6 +14,13 @@ const count = z.number().int().nonnegative();
 const optionalStat = count.nullish().transform((value) => value ?? null);
 const slot = z.number().int().min(1).max(10);
 export const accountSchema = z.object({ puuid: identifier });
+export const summonerSchema = z.object({ summonerLevel: count, profileIconId: count.optional() });
+export const topMasteries = z.array(z.object({
+  championId: count.positive(), championLevel: count, championPoints: count,
+})).max(3);
+export const riotProfileSchema = z.object({
+  fetchedAt: z.iso.datetime(), summonerLevel: count.nullable(), profileIconId: count.nullable().optional(), mastery: topMasteries.nullable(),
+});
 const leagueEntry = z.object({
   queueType: identifier, tier: identifier, rank: identifier, leaguePoints: count, wins: count, losses: count,
 });
@@ -23,6 +30,7 @@ export const idsSchema = z.array(matchId).max(50);
 export const statsSchema = z.object({
   kills: optionalStat, deaths: optionalStat, assists: optionalStat, goldEarned: optionalStat,
   totalMinionsKilled: optionalStat, neutralMinionsKilled: optionalStat, visionScore: optionalStat,
+  doubleKills: optionalStat, tripleKills: optionalStat, quadraKills: optionalStat, pentaKills: optionalStat,
   wardsPlaced: optionalStat, wardsKilled: optionalStat, totalDamageDealtToChampions: optionalStat,
   gameEndedInEarlySurrender: z.boolean().nullish().transform((value) => value ?? null),
 });

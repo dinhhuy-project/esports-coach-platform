@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -45,6 +46,7 @@ export default async function ScoutingPage({
       <header>
         <Link href={"/coach/teams/" + id}>← {opponent.name}</Link>
         <h1>Báo cáo đối thủ</h1>
+        {prep && <p><Link href={"/coach/preparations/"+prep.id}>Tiến độ chuẩn bị trận →</Link></p>}
       </header>
       <ScoutingActions
         key={reportId}
@@ -56,7 +58,7 @@ export default async function ScoutingPage({
         patch={report?.filters.patch ?? null}
         preparations={preps.map((p) => ({
           id: p.id,
-          name: p.home.name + " · " + p.createdAt.toISOString(),
+          name: p.home.name + " · " + formatDateTime(p.createdAt),
           linked: p.scoutingId,
         }))}
       />
@@ -73,8 +75,8 @@ export default async function ScoutingPage({
           <summary>20 báo cáo gần nhất</summary>
           {history.map((h) => (
             <p key={h.id}>
-              <Link href={"?report=" + h.id + (prep ? "&prep=" + prep.id : "")}>
-                {h.computedAt.toISOString()} UTC
+              <Link scroll={false} href={"?report=" + h.id + (prep ? "&prep=" + prep.id : "")}>
+                {formatDateTime(h.computedAt)}
               </Link>
             </p>
           ))}

@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import type { DraftView } from "@/modules/drafts/service";
 import { draftAdvice, type AdviceContext, type Suggestion } from "@/engines/draft/advice";
 import { tagVersion } from "@/config/draft-advice";
@@ -98,8 +99,8 @@ export function AdvicePanel({
       </details>
       <small>
         {version} · Nhãn biên tập {tagVersion} · {context.source} · Solo/Duo · Patch dữ liệu{" "}
-        {context.patch ?? "tất cả"} · Đội nhà {context.asOf}
-        {context.scoutingAt && " · Đối thủ " + context.scoutingAt}. Điểm gợi ý dùng các thành phần có dữ liệu.
+        {context.patch ?? "tất cả"} · Đội nhà {formatDateTime(context.asOf)}
+        {context.scoutingAt && " · Đối thủ " + formatDateTime(context.scoutingAt)}. Điểm gợi ý dùng các thành phần có dữ liệu.
       </small>
     </section>
   );

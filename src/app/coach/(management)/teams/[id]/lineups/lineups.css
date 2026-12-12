@@ -27,7 +27,7 @@
   left: 0;
   z-index: 1;
   width: 6.5rem;
-  background: #121e30;
+  background: var(--theme-surface);
 }
 .lineups .position-slots {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -54,8 +54,8 @@
 .lineups .pair-grid td button {
   min-width: 0;
   padding: 7px 4px;
-  background: #153347;
-  color: #aff1ff;
+  background: var(--theme-surface);
+  color: var(--theme-primary-tint);
   width: 100%;
 }
 .lineups td small {

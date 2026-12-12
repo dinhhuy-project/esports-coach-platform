@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Directory } from "../directory";
 import { getDb } from "@/lib/db";
 import { pageCoach } from "../access";
 import { CatalogRefresh } from "./catalog-refresh";
@@ -14,8 +15,9 @@ export default async function SyncPage() {
   return <><header><h1>Đồng bộ Riot</h1></header><div className="columns">
     <section className="panel"><h2>Lịch sử Solo/Duo theo cầu thủ</h2>
       {!players.length && <Link href="/coach/players">Thêm hồ sơ cầu thủ</Link>}
-      {players.map((p) => <p className="item row" key={p.id}><Link href={"/coach/players/" + p.id}>{p.displayName}</Link>
-        <span>{p.gameName}#{p.tagLine} · {p.platform}</span></p>)}
+      <Directory label="cầu thủ đồng bộ" empty="Chưa có hồ sơ cầu thủ." entries={players.map((p)=>({
+        id:p.id,title:p.displayName,subtitle:p.gameName+"#"+p.tagLine,badge:p.platform,href:"/coach/players/"+p.id,
+      }))} />
     </section><section className="panel stack"><h2>Danh mục Data Dragon</h2>
       {!catalog.length && <p>Chưa có dữ liệu tướng.</p>}
       {catalog.map((c) => <p key={c.catalogVersion}>Phiên bản {c.catalogVersion} · {c._count} tướng</p>)}

@@ -51,7 +51,7 @@ export function ScoutingActions({
       }
       const query = new URLSearchParams({ report: attach ? reportId! : result.id });
       if (selected) query.set("prep", selected);
-      router.push("?" + query.toString());
+      router.push("?" + query.toString(), { scroll: false });
       router.refresh();
     } catch {
       setError("Chưa thể kết nối với máy chủ.");

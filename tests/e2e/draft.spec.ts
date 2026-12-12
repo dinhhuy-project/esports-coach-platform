@@ -10,7 +10,7 @@ import { testDatabaseUrl } from "../database";
 import { removeLineupFixtures } from "../fixtures/lineup-db";
 import type { DraftView } from "../../src/modules/drafts/service";
 
-test.use({ trace: "off" });
+test.use({ trace: "off", actionTimeout: 10000 });
 test("plays, reloads, assigns and confirms a Standard scenario on the studio board", async ({
   page,
 }, info) => {
@@ -30,7 +30,35 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
     ).toBe(401);
     expect((await post("/api/v1/auth/login", { email, password })).status()).toBe(200);
     const { opponentId } = await seedScoutingDemo(db, home.coachId);
-    const prep = (await (await post("/api/v1/preparations", { teamId: home.teamId, opponentId })).json()).id;
+    await page.goto("/coach/preparations", {waitUntil:"domcontentloaded"});
+    await page.getByLabel("Đội đối thủ", { exact: true }).selectOption(opponentId);
+    await expect(page.getByLabel("Đội đối thủ", { exact: true })).toHaveValue(opponentId);
+    await page.getByRole("button", { name: "Bắt đầu chuẩn bị trận" }).click();
+    await expect(page.getByRole("heading", { name: "Dữ liệu tuyển thủ hai đội" })).toBeVisible();
+    const prep = page.url().split("/").pop()!;
+    await page.goto("/coach/preparations");
+    await page.getByRole("searchbox", {name:"Tìm trong hồ sơ chuẩn bị",exact:true}).fill("doi nha");
+    await page.screenshot({path:info.outputPath("preparation-directory.png"),fullPage:true});
+    await page.getByRole("link", {name:"Đội nhà DEMO gặp Sông Hồng · DEMO M06",exact:true}).click();
+    await expect(page).toHaveURL(new RegExp("/coach/preparations/"+prep+"$"));
+    const playerData = page.locator("#player-data");
+    const teamTabs = playerData.getByRole("navigation", { name: "Lọc cầu thủ theo đội" });
+    await expect(playerData.getByText("An · DEMO", { exact: true })).toBeVisible();
+    await expect(playerData.getByText("Sơn · DEMO", { exact: true })).toHaveCount(0);
+    await teamTabs.getByRole("link", { name: "Sông Hồng · DEMO M06" }).click();
+    await expect(playerData.getByText("Sơn · DEMO", { exact: true })).toBeVisible();
+    await expect(playerData.getByText("An · DEMO", { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(teamTabs.getByRole("link", { name: "Sông Hồng · DEMO M06" })).toHaveAttribute("aria-current", "page");
+    await page.screenshot({ path: info.outputPath("preparation-team-tabs.png"), fullPage: true });
+    await teamTabs.getByRole("link", { name: "Đội nhà DEMO" }).click();
+    await expect(playerData.getByText("An · DEMO", { exact: true })).toBeVisible();
+    const progress = page.getByRole("region",{name:"Tiến trình chuẩn bị trận"});
+    await expect(progress.locator('[aria-current="step"]')).toHaveCount(1);
+    await expect(progress.locator('[aria-current="step"]')).toHaveAttribute("aria-label","Đồng bộ và phân tích");
+    await progress.getByRole("button",{name:"Chọn đội hình",exact:true}).click();
+    await expect(page.getByText("Chưa chốt đội hình", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mở Draft Studio", exact: true })).toHaveCount(0);
     const api = "/api/v1/preparations/" + prep;
     expect((await post("/api/v1/drafts", { preparationId: prep, ownSide: "RED" })).status()).toBe(409);
     const report = await (
@@ -144,6 +172,14 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
     await expect(title("Bản chuẩn bị trước trận")).toBeVisible();
     await page.reload();
     await expect(page.locator(".final-turns li")).toHaveCount(20);
+    const finalUrl = page.url();
+    await page.goto("/coach/preparations/" + prep);
+    await expect(page.getByText("Đã có bản chuẩn bị cuối", { exact: true })).toBeVisible();
+    await expect(page.locator('.progress-track [aria-current="step"]')).toHaveAttribute("aria-label","Chốt bản chuẩn bị cuối");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath("preparation-workflow-mobile.png"),fullPage:true});
+    await page.getByRole("link", { name: "Mở bản chuẩn bị cuối", exact: false }).click();
+    await expect(page).toHaveURL(finalUrl);
     await expect(page.locator(".role-tasks article")).toHaveCount(5);
     await expect(page.getByText(/scouting-1.0.1/).last()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -42,8 +42,12 @@ test("selects pair roles, compares alternatives and reopens a confirmed lineup",
     await page.goto("/coach/teams/" + home.teamId);
     await page.getByRole("link", { name: "Phối hợp và đội hình" }).click();
     await page.getByLabel("Nguồn dữ liệu").selectOption("DEMO");
+    await page.evaluate(() => { document.documentElement.dataset.filterNavigation = "retained"; });
     await page.getByRole("button", { name: "Áp dụng bộ lọc" }).click();
+    await expect(page).toHaveURL(/source=DEMO/);
+    await expect(page.getByText(/DEMO · Solo\/Duo 420/)).toBeVisible();
     await expect(page.getByText("15 cặp cầu thủ")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.dataset.filterNavigation)).toBe("retained");
     await page.getByRole("button", { name: "An · DEMO và Bảo · DEMO", exact: true }).click();
     await expect(page.getByText(/6 trận chung đúng bên/)).toBeVisible();
     await page.getByLabel("Vai trò của An · DEMO").selectOption("MID");

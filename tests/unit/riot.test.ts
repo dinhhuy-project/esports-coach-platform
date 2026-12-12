@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { RiotClient } from "@/integrations/riot/client";
-import { canonicalRole, normalizeMatch, normalizeTimeline, routing } from "@/integrations/riot/contracts";
+import { canonicalRole, normalizeMatch, normalizeTimeline, routing, summonerSchema, riotProfileSchema } from "@/integrations/riot/contracts";
 import { observe, reserve } from "@/integrations/riot/rate";
 import { fixtureIds, sampleMatch, sampleTimeline } from "../fixtures/riot";
 
@@ -81,4 +81,13 @@ it("keeps all ten slots, missing metrics and unknown positions; filters short an
   expect(normalizeMatch(raw, id, "fixture-puuid-0")?.durationSeconds).toBe(1800);
   raw.info.endOfGameResult = "Abort_Unexpected";
   expect(normalizeMatch(raw, id, "fixture-puuid-0")).toBeNull();
+});
+
+it("preserves real profile icon IDs, accepts old snapshots and rejects invalid icon IDs", () => {
+  expect(summonerSchema.parse({ summonerLevel: 734, profileIconId: 0 })).toEqual({ summonerLevel: 734, profileIconId: 0 });
+  const old = { fetchedAt: "2026-12-12T00:00:00Z", summonerLevel: 734, mastery: null };
+  expect(riotProfileSchema.parse(old).profileIconId).toBeUndefined();
+  expect(riotProfileSchema.parse({ ...old, profileIconId: null }).profileIconId).toBeNull();
+  expect(summonerSchema.safeParse({ summonerLevel: 734, profileIconId: -1 }).success).toBe(false);
+  expect(summonerSchema.safeParse({ summonerLevel: 734, profileIconId: 1.5 }).success).toBe(false);
 });

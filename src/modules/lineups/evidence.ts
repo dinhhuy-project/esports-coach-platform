@@ -110,6 +110,7 @@ export async function loadContext(
   }));
   const profiles = await tx.playerRoleProfile.findMany({
     where: {
+      queueId: 420,
       ownerId,
       playerId: { in: members.map((p) => p.id) },
       source: filters.source,

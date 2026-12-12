@@ -43,7 +43,6 @@ export class SyncService {
       try { routing(player.platform); } catch { throw new ApiError(422, "UNSUPPORTED_PLATFORM", "Máy chủ này chưa được hỗ trợ."); }
       const active = await tx.syncJob.findFirst({ where: { ownerId, playerId, status: { in: [...liveStatuses] } }, orderBy: { createdAt: "desc" } });
       if (active && progress(active).queueId !== queueId) throw new ApiError(409, "ACTIVE_JOB", "Cần hoàn tất lần đồng bộ hàng chờ hiện tại.");
-      if (queueId === 440 && !await tx.teamRoster.count({ where: { playerId, ownerId, teamKind: "OPPONENT", activeTo: null } })) throw new ApiError(422, "OPPONENT_REQUIRED", "Thu thập mẫu Flex cần cầu thủ thuộc đối thủ.");
       return progress(active ?? await tx.syncJob.create({ data: { ownerId, playerId, requestedCount: count, checkpoint: initialCheckpoint(player, queueId) } }));
     });
   }
@@ -121,10 +120,11 @@ export class SyncService {
       const puuid = cp.puuid;
       if (!cp.rankDone) {
         const ranks = await this.source.rank(target.platform, puuid);
-        const rank = storedRank.parse({ platform: target.platform, fetchedAt: new Date().toISOString(),
-          entry: ranks.find((r) => r.queueType === "RANKED_SOLO_5x5") ?? null });
+        const fetchedAt = new Date().toISOString();
+        const rankFor = (queueType: string) => storedRank.parse({ platform: target.platform, fetchedAt,
+          entry: ranks.find((r) => r.queueType === queueType) ?? null });
         cp.rankDone = true;
-        await save(async (tx) => { await tx.player.update({ where: { id: job.playerId, ownerId }, data: { soloRank: rank } }); });
+        await save(async (tx) => { await tx.player.update({ where: { id: job.playerId, ownerId }, data: { soloRank: rankFor("RANKED_SOLO_5x5"), flexRank: rankFor("RANKED_FLEX_SR") } }); });
       }
       if (!cp.catalogVersion) {
         cp.catalogVersion = (await saveCatalog(this.db, this.source)).catalogVersion;

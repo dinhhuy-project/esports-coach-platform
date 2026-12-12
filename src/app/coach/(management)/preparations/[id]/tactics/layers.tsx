@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { roles } from "@/config/player-analytics";
 import type { TacticalView } from "@/modules/tactics/service";
@@ -46,7 +47,7 @@ export function Layers({ view, expanded = false }: { view: TacticalView; expande
         <h2>Lớp 1 · Đội hình nhà</h2>
         <p>
           {h.source} · Solo/Duo · Patch {h.patch ?? "tất cả"} · Tối đa {h.limit} trận · {h.lineupVersion} ·{" "}
-          {h.asOf}
+          {formatDateTime(h.asOf)}
         </p>
         <p>Điểm mạnh · {h.strengths.join(" · ") || "Chưa có chỉ số đạt ngưỡng."}</p>
         <p>Điểm yếu · {h.weaknesses.join(" · ") || "Chưa có chỉ số đạt ngưỡng."}</p>
@@ -123,7 +124,7 @@ export function Layers({ view, expanded = false }: { view: TacticalView; expande
         {enemy && (
           <>
             <p>
-              {enemy.name} · {enemy.filters.source} · Patch {enemy.filters.patch ?? "tất cả"} · {enemy.asOf}
+              {enemy.name} · {enemy.filters.source} · Patch {enemy.filters.patch ?? "tất cả"} · {formatDateTime(enemy.asOf)}
             </p>
             <p>
               Flex · {enemy.team.games.length} trận đủ năm người cùng bên ·{" "}

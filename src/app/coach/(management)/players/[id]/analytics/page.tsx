@@ -1,3 +1,5 @@
+import { InfoTip } from "./info-tip";
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { roles, components, phases, radarAxes, settings } from "@/config/player-analytics";
@@ -6,7 +8,12 @@ import { AnalyticsService } from "@/modules/analytics/service";
 import { profileQuery } from "@/modules/analytics/contracts";
 import { readPlayer } from "@/modules/players/service";
 import { ownedPage, pageCoach } from "../../../access";
-import { Recalculate, CoachCategory } from "./actions";
+import { CoachCategory } from "./actions";
+import { ChampionTable } from "./champion-table";
+import { ChampionPortrait } from "./champion-portrait";
+import { PerformanceCard } from "./performance-card";
+import { MasteryCard } from "./mastery-card";
+import { QueueOverview } from "./queue-overview";
 import { StyleRadar } from "./radar";
 import "./analytics.css";
 
@@ -44,7 +51,7 @@ const confidence = { INSUFFICIENT: "Chưa đủ bằng chứng", LOW: "Thấp", 
 const number = (n: number | null, digits = 1) =>
   n === null ? "Chưa đủ dữ liệu" : n.toLocaleString("vi-VN", { maximumFractionDigits: digits });
 const pct = (n: number | null) => (n === null ? "Chưa rõ" : number(n * 100) + "%");
-const date = (iso: string) => iso.slice(0, 10);
+const date = formatDateTime;
 export default async function PlayerAnalytics({
   params,
   searchParams,
@@ -54,125 +61,110 @@ export default async function PlayerAnalytics({
   if (!query.success) notFound();
   const player = await ownedPage(id, readPlayer),
     coach = await pageCoach();
-  const { source, page } = query.data;
+  const { source, page, queueId } = query.data;
   const role = query.data.role ?? player.rosters[0]?.primaryRole ?? "TOP";
   const {
-    profiles: [p],
-  } = await new AnalyticsService(getDb()).read(coach.id, id, source, role, page);
-  const url = (r: string, n = 1, s: string = source) =>
-    "?" + new URLSearchParams({ role: r, source: s, page: String(n) }).toString();
-  const points = p
-    ? radarAxes.flatMap((k) => (p.radar[k].score === null ? [] : [{ label: k === "lane" ? "Đầu trận" : labels[k], score: p.radar[k].score }]))
-    : [];
+    profiles: [p], overview,
+  } = await new AnalyticsService(getDb()).read(coach.id, id, source, role, page, queueId);
+  const url = (r: string, n = 1, s: string = source, queue = queueId) =>
+    "?" + new URLSearchParams({ role: r, source: s, page: String(n), queueId: String(queue) }).toString();
+  const points = radarAxes.map((k) => ({
+    label: k === "lane" ? "Đầu trận" : labels[k],
+    score: p?.radar[k].score ?? null,
+  }));
   return (
     <div className="analysis stack">
       <header>
-        <Link href={"/coach/players/" + id}>← Hồ sơ cầu thủ</Link>
-        <p className="team-type">Phân tích cầu thủ · Solo/Duo</p>
+        <Link href={"/coach/players/" + id + "?queueId=" + queueId}>← Hồ sơ cầu thủ</Link>
+        <p className="team-type">Phân tích tuyển thủ</p>
         <h1>{player.displayName}</h1>
         <p>
-          {player.gameName}#{player.tagLine} · {player.platform} ·{" "}
-          {player.soloRank?.entry
-            ? player.soloRank.entry.tier + " " + player.soloRank.entry.rank
-            : player.soloRank
-              ? "Chưa xếp hạng"
-              : "Chưa đồng bộ hạng"}
+          {player.gameName}#{player.tagLine} · {player.platform}
         </p>
       </header>
-      <section className="panel">
-        <h2>Cửa sổ phân tích</h2>
-        <Recalculate
-          key={[source, p?.limit, p?.patch].join("/")}
-          id={id}
-          source={source}
-          role={role}
-          patch={p?.patch ?? null}
-          limit={p?.limit ?? 50}
-        />
-        <p className="source-links">
-          Hồ sơ đã lưu{" "}
-          <Link aria-current={source === "RIOT" ? "page" : undefined} href={url(role, 1, "RIOT")}>
-            Riot
-          </Link>
-          <Link aria-current={source === "DEMO" ? "page" : undefined} href={url(role, 1, "DEMO")}>
-            DEMO
-          </Link>
-        </p>
-      </section>
+      <nav className="analysis-roles queue-nav" aria-label="Hàng chờ xếp hạng">
+        {([420, 440] as const).map((queue) => <Link scroll={false} key={queue} href={url(role, 1, source, queue)}
+          aria-current={queue === queueId ? "page" : undefined}>
+          {queue === 420 ? "Xếp hạng Đơn/Đôi" : "Xếp hạng Linh hoạt"}
+        </Link>)}
+      </nav>
+      <QueueOverview player={player} source={source} data={overview} />
       <nav aria-label="Vai trò phân tích" className="analysis-roles">
         {roles.map((r) => (
-          <Link key={r} href={url(r)} aria-current={role === r ? "page" : undefined}>
+          <Link scroll={false} key={r} href={url(r)} aria-current={role === r ? "page" : undefined}>
             {r}
           </Link>
         ))}
       </nav>
-      {!p ? (
+      <div className="analytics-overview-pair">
+        <div className="analytics-side-stack">
+          {overview.games > 0 && <PerformanceCard data={overview} />}
+      <section className="panel role-style-card">
+        <h2 aria-label="Phong cách theo vai trò">Phong cách theo vai trò <InfoTip label="Phong cách theo vai trò">Điểm theo vai trò trên năm trục, tính từ mẫu trận hiện tại. Trục thiếu bằng chứng giữ trạng thái chưa có dữ liệu; vùng xanh nối các trục có điểm.</InfoTip></h2>
+        <details><summary>Cách tính Mục tiêu</summary>
+          <p>Tỷ lệ kết liễu hoặc hỗ trợ trên các sự kiện mục tiêu của đội có thể xác định đóng góp.
+            Các sự kiện thiếu danh sách hỗ trợ và do đồng đội kết liễu được bỏ khỏi mẫu số.</p>
+          <p>Chỉ số phản ánh phần sự kiện quan sát được trong mẫu trận.</p>
+        </details>
+        <StyleRadar points={points} />
+        {radarAxes.map((k) => <div className="analysis-line" key={k}>
+          <span>{labels[k]}</span>
+          <span>{p?.radar[k].score == null ? "Chưa có dữ liệu" : number(p.radar[k].score) + " · " + p.radar[k].games + " trận"}</span>
+        </div>)}
+      </section>
+
+        </div>
+        <div className="analytics-side-stack">
+      {source === "RIOT" && <MasteryCard id={id} profile={player.riotProfile} linked={Boolean(player.puuid)} queueId={queueId} />}
+
+      {!p || !p.sample ? (
         <section className="panel">
           <h2>Chưa có hồ sơ {role}</h2>
-          <p>Chọn nguồn và tính hồ sơ từ các trận đã nhập.</p>
+          {p && <p>Chưa có trận phù hợp với vai trò và bộ lọc này.</p>}
+          <p>Để cập nhật dữ liệu phân tích, mở <Link href={"/coach/players/" + id + "?queueId=" + queueId}>hồ sơ cầu thủ</Link> và đồng bộ hàng chờ đang xem.</p>
         </section>
       ) : (
         <>
-          <section className="panel">
-            <div className="row">
-              <h2>Hiệu suất · {role}</h2>
-              <span className={source === "DEMO" ? "demo" : "team-type"}>
-                {source} · Queue {p.queueId}
-              </span>
+          <section className="panel role-performance-card" aria-label={"Hiệu suất "+role}>
+            <div className="role-performance-heading">
+              <h2 aria-label={"Hiệu suất · {role}".replace("{role}", role)}>Hiệu suất · {role} <InfoTip label="Hiệu suất · vai trò">Điểm tổng hợp theo vai trò trên thang 100, kèm độ phủ, cỡ mẫu và độ tin cậy. Mở Chi tiết dữ liệu để xem bộ lọc và phiên bản tính.</InfoTip></h2>
+              <span className={source === "DEMO" ? "demo" : "muted"}>{source} · {p.queueId === 440 ? "Flex" : "Solo/Duo"}</span>
             </div>
             <div className="score-grid">
-              <div>
-                <small>Performance</small>
-                <strong>{number(p.performance)}</strong>
-              </div>
-              <div>
-                <small>Độ ổn định</small>
-                <strong>{number(p.consistency)}</strong>
-              </div>
-              <div>
-                <small>Độ phủ chỉ số</small>
-                <strong>{pct(p.coverage)}</strong>
-              </div>
+              {p.performance !== null && <div className="primary-role-score">
+                <small>Điểm hiệu suất</small>
+                <strong>{number(p.performance)}<span>/100</span></strong>
+              </div>}
+              {p.consistency !== null && <div>
+                <small>Độ ổn định</small><strong>{number(p.consistency)}</strong>
+              </div>}
+              <div><small>Độ phủ dữ liệu</small><strong>{pct(p.coverage)}</strong></div>
             </div>
-            <p>
-              {p.sample} trận đúng vai trò · {p.valid} trận có điểm · Cỡ mẫu hiệu dụng {number(p.effectiveSample)}{" "}
-              · Độ tin cậy {confidence[p.confidence]}
-            </p>
-            <p className="muted">
-              Tối đa {p.limit} trận đã kết thúc · Patch {p.patch ?? (p.patches.join(", ") || "tất cả")} · Bán rã{" "}
-              {p.halfLifeDays} ngày
-            </p>
-            {p.windowStart && p.windowEnd && (
-              <p className="muted">
-                Thời gian mẫu {date(p.windowStart)} đến {date(p.windowEnd)} UTC
-              </p>
-            )}
-            <p className="muted">
-              {p.version} · Tính đến <time dateTime={p.asOf}>{p.asOf}</time> (UTC)
-            </p>
-            {!p.sample && <p>Chưa có trận phù hợp với vai trò và bộ lọc này.</p>}
-            {p.valid < 5 && <p>Độ ổn định cần ít nhất 5 trận có điểm trong cùng vai trò.</p>}
+            <div className="role-performance-evidence">
+              <span>{p.sample} trận đúng vai trò</span>
+              <span className="confidence-label" data-confidence={p.confidence}>
+                Tin cậy · {confidence[p.confidence]}
+              </span>
+            </div>
+            <details className="role-performance-details">
+              <summary>Chi tiết dữ liệu</summary>
+              <dl>
+                <div><dt>Trận có điểm</dt><dd>{p.valid}/{p.sample}</dd></div>
+                <div><dt>Cỡ mẫu hiệu dụng</dt><dd>{number(p.effectiveSample)}</dd></div>
+                <div><dt>Giới hạn mẫu</dt><dd>{p.limit} trận</dd></div>
+                <div><dt>Patch</dt><dd>{p.patch ?? (p.patches.join(", ") || "Tất cả")}</dd></div>
+                <div><dt>Bán rã trọng số</dt><dd>{p.halfLifeDays} ngày</dd></div>
+                {p.windowStart && p.windowEnd && <div><dt>Khoảng thời gian</dt>
+                  <dd>{date(p.windowStart)} – {date(p.windowEnd)}</dd></div>}
+                <div><dt>Cập nhật</dt><dd><time dateTime={p.asOf}>{formatDateTime(p.asOf)}</time></dd></div>
+                <div><dt>Phiên bản</dt><dd>{p.version}</dd></div>
+              </dl>
+            </details>
           </section>
-          <div className="analysis-columns">
-            <section className="panel">
-              <h2>Phong cách theo vai trò</h2>
-              {points.length === 5 ? (
-                <StyleRadar points={points} />
-              ) : (
-                <p className="muted">Radar còn thiếu trục có bằng chứng.</p>
-              )}
-              {radarAxes.map((k) => (
-                <div className="analysis-line" key={k}>
-                  <span>{labels[k]}</span>
-                  <span>
-                    {number(p.radar[k].score)} · {p.radar[k].games} trận
-                  </span>
-                </div>
-              ))}
-            </section>
-            <section className="panel">
-              <h2>Điểm theo giai đoạn</h2>
-              {phases.map((k, i) => (
+          <div className="role-phases">
+            {phases.some((k) => p.phases[k].score !== null) && <section className="panel">
+              <h2 aria-label="Điểm theo giai đoạn">Điểm theo giai đoạn <InfoTip label="Điểm theo giai đoạn">Điểm đầu, giữa và cuối trận dựa trên diễn biến vàng và tham gia hạ gục trong timeline. Chỉ hiển thị giai đoạn đủ bằng chứng.</InfoTip></h2>
+              {phases.map((k, i) => p.phases[k].score !== null && (
                 <div className="phase" key={k}>
                   <div className="row">
                     <strong>{labels[k]}</strong>
@@ -194,7 +186,7 @@ export default async function PlayerAnalytics({
                   {labels[settings[role].core].toLowerCase()}. Điểm giai đoạn dùng biến động vàng và KP từ
                   timeline.
                 </p>
-                {components.map((k) => (
+                {components.filter((k) => p.components[k].score !== null).map((k) => (
                   <div className="analysis-line" key={k}>
                     <span>
                       {labels[k]} · {settings[role].weights[k]}%
@@ -205,41 +197,50 @@ export default async function PlayerAnalytics({
                   </div>
                 ))}
               </details>
-            </section>
+            </section>}
           </div>
+        </>
+      )}
+
+        </div>
+      </div>
+      {overview.games > 0 && <section className="style-card table-panel"><h2 aria-label="Chỉ số theo tướng">Chỉ số theo tướng <InfoTip label="Chỉ số theo tướng">Thống kê theo từng tướng trong mẫu hiện tại. Bấm tiêu đề cột để sắp xếp; thanh xanh là thắng, đỏ là thua. Chỉ số phụ có cỡ mẫu riêng.</InfoTip></h2>
+        <ChampionTable champions={overview.champions} total={{...overview,id:0,name:"Tất cả tướng"}} />
+      </section>}
+      {p && p.sample > 0 && <>
           <section className="panel">
-            <h2>Bể tướng · {role}</h2>
+            <h2 aria-label={"Bể tướng · {role}".replace("{role}", role)}>Bể tướng · {role} <InfoTip label="Bể tướng · vai trò">Mức sử dụng và hiệu suất tướng trong vai trò đang xem. HLV có thể ghi đè phân loại Signature, Comfort hoặc Experimental kèm lý do.</InfoTip></h2>
             {!p.pool.length && <p>Chưa có tướng trong mẫu.</p>}
             {p.pool.map((c) => (
               <article className="item" key={c.id}>
                 <div className="row">
-                  <strong>{c.name}</strong>
+                  <strong className="champ-name"><ChampionPortrait id={c.id} />{c.name}</strong>
                   <span>{c.decision?.category ?? c.category ?? "Chưa phân loại"}</span>
                 </div>
                 <p>
-                  {c.games} trận · Tỷ lệ chọn {pct(c.pickRate)} · Hiệu suất {number(c.performance)} (
-                  {c.scoredGames} trận có điểm)
+                  {c.games} trận · Tỷ lệ chọn {pct(c.pickRate)}
+                  {c.performance !== null && <> · Hiệu suất {number(c.performance)} ({c.scoredGames} trận có điểm)</>}
                 </p>
                 <p className="muted">
                   {c.wins}/{c.knownResults} kết quả xác định là thắng · Tỷ lệ thắng {pct(c.winRate)} · Sau hiệu
-                  chỉnh {pct(c.adjustedWinRate)} · Lần cuối {date(c.lastPlayed)} UTC
+                  chỉnh {pct(c.adjustedWinRate)} · Lần cuối {date(c.lastPlayed)}
                 </p>
                 {c.oneTrick && (
                   <p className="flex-role">
                     Có dấu hiệu chuyên một tướng · hơn {number(c.relativeGap)} điểm so với {c.peerGames} trận có điểm trên các tướng khác.
                   </p>
                 )}
-                {!c.category && <p>Thiếu trận có điểm để phân loại.</p>}
+
                 {c.decision && (
                   <p>
-                    HLV · {c.decision.reason} · {date(c.decision.changedAt)} UTC · Phân loại tự động{" "}
+                    HLV · {c.decision.reason} · {date(c.decision.changedAt)} · Phân loại tự động{" "}
                     {c.category ?? "chưa đủ dữ liệu"}
                   </p>
                 )}
                 <CoachCategory
                   id={id}
                   role={role}
-                  source={source}
+                  source={source} queueId={queueId}
                   championId={c.id}
                   current={c.decision?.category ?? null}
                 />
@@ -247,22 +248,25 @@ export default async function PlayerAnalytics({
             ))}
           </section>
           <section className="panel">
-            <h2>Lịch sử và bằng chứng</h2>
+            <h2 aria-label="Lịch sử và bằng chứng">Lịch sử và bằng chứng <InfoTip label="Lịch sử và bằng chứng">Các trận dùng để tính hồ sơ vai trò. Mở từng trận để xem chỉ số thô, điểm, độ phủ và bằng chứng mục tiêu.</InfoTip></h2>
             {!p.history.length && <p>Trang này chưa có trận.</p>}
             {p.history.map((g) => (
               <details className="item" key={g.id}>
                 <summary>
-                  {g.championName} · {date(g.playedAt)} · {g.id}
+                  <ChampionPortrait id={g.championId} size={24} /> {g.win === null ? "Chưa rõ" : g.win ? "Thắng" : "Thua"} · {g.championName} · {date(g.playedAt)} · {g.id}
                 </summary>
                 <p>
                   {g.win === null ? "Chưa rõ kết quả" : g.win ? "Thắng" : "Thua"} · {g.duration} giây · Patch{" "}
                   {g.patch} · {g.timeline ? "Có timeline" : "Thiếu timeline"}
                 </p>
                 <p>
-                  Hiệu suất {number(g.score)} · Độ phủ {pct(g.coverage)} · Trọng số gần đây {number(g.weight, 3)}
+                  {g.kills != null && g.deaths != null && g.assists != null && <>K/D/A {g.kills}/{g.deaths}/{g.assists} · </>}{g.score !== null && <>Hiệu suất {number(g.score)} · </>}Độ phủ {pct(g.coverage)} · Trọng số gần đây {number(g.weight, 3)}
                 </p>
-                <p>{phases.map((k) => labels[k] + " " + number(g.phases[k])).join(" · ")}</p>
-                {g.metrics.map((m) => (
+                <p>{phases.filter((k) => g.phases[k] !== null).map((k) => labels[k] + " " + number(g.phases[k])).join(" · ")}</p>
+                {g.objectiveEvidence && <p className="muted">
+                  Mục tiêu · {g.objectiveEvidence.credited}/{g.objectiveEvidence.observed} sự kiện xác định có tham gia · {g.objectiveEvidence.unknown} sự kiện thiếu thông tin hỗ trợ
+                </p>}
+                {g.metrics.filter((m) => m.raw !== null && m.score !== null).map((m) => (
                   <div className="analysis-line" key={m.metric}>
                     <span>
                       {metricNames[m.metric]} · {number(m.raw, 3)}
@@ -276,16 +280,15 @@ export default async function PlayerAnalytics({
             ))}
             {p.pages > 1 && (
               <nav className="pager" aria-label="Trang lịch sử">
-                {page > 1 && <Link href={url(role, page - 1)}>Trang trước</Link>}
+                {page > 1 && <Link scroll={false} href={url(role, page - 1)}>Trang trước</Link>}
                 <span>
                   Trang {page} / {p.pages}
                 </span>
-                {page < p.pages && <Link href={url(role, page + 1)}>Trang sau</Link>}
+                {page < p.pages && <Link scroll={false} href={url(role, page + 1)}>Trang sau</Link>}
               </nav>
             )}
           </section>
-        </>
-      )}
+        </>}
     </div>
   );
 }

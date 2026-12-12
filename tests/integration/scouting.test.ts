@@ -325,6 +325,8 @@ it("protects an account with stored PUUID evidence before its first personal syn
   await roster.run(await roster.add("One"));
   const player = await db.player.create({ data: { ownerId: roster.ownerId, displayName: "Two", gameName: "Two",
     tagLine: "VN", platform: "VN2", puuid: "fixture-puuid-1" } });
-  await expect(updatePlayer(roster.ownerId, player.id, { puuid: "another-puuid" })).rejects.toMatchObject({ status: 409, code: "ACCOUNT_IN_USE" });
+  const forbidden = { displayName: "Should not save", puuid: "another-puuid" };
+  await expect(updatePlayer(roster.ownerId, player.id, forbidden)).rejects.toMatchObject({ status: 422, code: "INVALID_INPUT" });
+  expect(await db.player.findUniqueOrThrow({where:{id:player.id}})).toMatchObject({displayName:"Two",puuid:"fixture-puuid-1"});
   await expect(deletePlayer(roster.ownerId, player.id)).rejects.toMatchObject({ status: 409, code: "RESOURCE_IN_USE" });
 });

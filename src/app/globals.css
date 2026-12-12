@@ -1,4 +1,21 @@
 @import "tailwindcss";
+@import "./theme.css";
+
+@theme inline {
+  --color-slate-950:var(--theme-bg);
+  --color-slate-900:var(--theme-inset);
+  --color-slate-800:var(--theme-surface);
+  --color-slate-700:var(--theme-border-soft);
+  --color-slate-600:var(--theme-border);
+  --color-slate-400:var(--theme-subtle);
+  --color-slate-300:var(--theme-muted);
+  --color-slate-100:var(--theme-text);
+  --color-sky-200:var(--theme-primary-tint);
+  --color-sky-300:var(--theme-link);
+  --color-sky-400:var(--theme-blue);
+  --color-amber-300:var(--theme-gold-tint);
+  --color-rose-300:var(--theme-red-tint);
+}
 
 :root {
   color-scheme: dark;

@@ -47,7 +47,7 @@ export function NewDraft({ preparationId }: { preparationId: string }) {
         setError("");
         try {
           const d = await requestDraft("/api/v1/drafts", "POST", { preparationId, ownSide: side });
-          router.push(path(preparationId, d.id));
+          router.push(path(preparationId, d.id), { scroll: false });
           router.refresh();
         } catch (e) {
           setError(message(e));
@@ -174,7 +174,7 @@ export function DraftBoard({
         command,
       });
       if (command.type === "CLONE") {
-        router.push(path(updated.preparationId, updated.id));
+        router.push(path(updated.preparationId, updated.id), { scroll: false });
         router.refresh();
       } else setDraft(updated);
       setReset(false);

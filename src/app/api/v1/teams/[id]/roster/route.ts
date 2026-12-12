@@ -1,9 +1,10 @@
+import { addVerifiedMember } from "@/modules/players/verified";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { api, json, readMutation, validate } from "@/lib/api";
 import { requireCoach } from "@/modules/auth/session";
 import { memberInput, rosterQuery } from "@/modules/teams/contracts";
-import { addMember, readRoster } from "@/modules/teams/roster";
+import { readRoster } from "@/modules/teams/roster";
 
 type Context = RouteContext<"/api/v1/teams/[id]/roster">;
 
@@ -20,6 +21,6 @@ export function POST(request: NextRequest, context: Context) {
   return api(async () => {
     const coach = await requireCoach(request);
     const id = validate(z.uuid(), (await context.params).id);
-    return json({ member: await addMember(coach.id, id, await readMutation(request, memberInput)) }, 201);
+    return json({ member: await addVerifiedMember(coach.id, id, await readMutation(request, memberInput)) }, 201);
   });
 }

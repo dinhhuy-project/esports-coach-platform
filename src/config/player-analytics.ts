@@ -1,4 +1,4 @@
-export const algorithmVersion = "player-1.1.0";
+export const algorithmVersion = "player-1.2.0";
 export const roles = ["TOP", "JUNGLE", "MID", "ADC", "SUPPORT"] as const;
 export type Role = (typeof roles)[number];
 export const components = ["combat", "economy", "damage", "lane", "vision", "objectives", "survival"] as const;

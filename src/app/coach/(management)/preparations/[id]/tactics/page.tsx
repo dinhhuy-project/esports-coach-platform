@@ -1,4 +1,6 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
+import { WorkflowNav } from "../workflow-nav";
 import { notFound } from "next/navigation";
 import { Layers } from "./layers";
 import { getDb } from "@/lib/db";
@@ -24,6 +26,7 @@ export default async function TacticsPage({
   return (
     <div className="tactics stack">
       <header>
+        <WorkflowNav id={id} />
         <Link href={"/coach/teams/" + data.teamId + "/lineups?prep=" + id}>← Hồ sơ đội hình</Link>
         <h1>Kế hoạch chiến thuật</h1>
         {data.selectedId && <Link href={"/coach/preparations/" + id + "/drafts"}>Mở Draft Studio</Link>}
@@ -35,7 +38,7 @@ export default async function TacticsPage({
               Phiên bản {p.revision} · {p.finalized ? "Đã chốt" : "Bản nháp"}
             </h2>
             <p>
-              Lưu lúc {p.createdAt} · Sinh lúc {p.generated.generatedAt} UTC
+              Lưu lúc {formatDateTime(p.createdAt)} · Sinh lúc {formatDateTime(p.generated.generatedAt)}
             </p>
             <nav className="row">
               {p.finalized && p.generated.finalSheet && (
@@ -46,7 +49,7 @@ export default async function TacticsPage({
                   Bản chuẩn bị đã lưu gần nhất
                 </Link>
               )}
-              {p.revision > 1 && <Link href={url + "?revision=" + (p.revision - 1)}>Phiên bản trước</Link>}
+              {p.revision > 1 && <Link scroll={false} href={url + "?revision=" + (p.revision - 1)}>Phiên bản trước</Link>}
               {requested && <Link href={url}>Phiên bản hiện tại</Link>}
             </nav>
           </section>

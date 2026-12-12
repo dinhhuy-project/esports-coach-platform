@@ -37,9 +37,11 @@ test.afterAll(async () => {
 const signIn = (request: APIRequestContext, data: typeof first) =>
   request.post("/api/v1/auth/login", { headers, data });
 
-test("signs in via the Vietnamese UI, persists on reload and revokes the session on logout", async ({ page, context }) => {
+test("signs in via the Vietnamese UI, persists on reload and revokes the session on logout", async ({ page, context }, info) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Không gian huấn luyện viên" }).click();
+  await expect(page.getByRole("heading",{name:"Đăng nhập",exact:true})).toBeVisible();
+  await page.screenshot({path:info.outputPath("login-desktop.png"),fullPage:true});
   await page.getByLabel("Email").fill(first.email);
   await page.getByLabel("Mật khẩu").fill(first.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();

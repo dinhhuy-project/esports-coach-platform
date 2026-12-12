@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { RateGate } from "./rate";
-import { accountSchema, catalogVersion, idsSchema, matchSchema, ranksSchema, routing, soloQueue, type HistoryQueue, SyncFault, timelineSchema } from "./contracts";
+import { summonerSchema, topMasteries, accountSchema, catalogVersion, idsSchema, matchSchema, ranksSchema, routing, soloQueue, type HistoryQueue, SyncFault, timelineSchema } from "./contracts";
 
 const champions = z.object({ version: catalogVersion, data: z.record(z.string(), z.object({
   key: z.string().regex(/^[1-9]\d{0,5}$/), id: z.string().min(1), name: z.string().min(1),
@@ -47,6 +47,14 @@ export class RiotClient {
   rank(platform: string, puuid: string) {
     return this.read("https://" + routing(platform).league + ".api.riotgames.com/lol/league/v4/entries/by-puuid/" +
       enc(puuid), ranksSchema, "league:rank");
+  }
+  summoner(platform: string, puuid: string) {
+    return this.read("https://" + routing(platform).league + ".api.riotgames.com/lol/summoner/v4/summoners/by-puuid/" +
+      enc(puuid), summonerSchema, "summoner:profile");
+  }
+  mastery(platform: string, puuid: string) {
+    return this.read("https://" + routing(platform).league + ".api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/" +
+      enc(puuid) + "/top?count=3", topMasteries, "mastery:top");
   }
   private matches(platform: string) {
     return "https://" + routing(platform).match + ".api.riotgames.com/lol/match/v5/matches/";

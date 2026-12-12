@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { Prisma, TeamKind } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { insertPlayer, playerFields, playerMissing } from "@/modules/players/service";
+import { insertPlayer, playerFields, playerMissing, type PlayerSnapshot } from "@/modules/players/service";
 import { homeCapacity, rosterSize, type memberInput, type RoleSelection } from "./contracts";
 import { teamMissing } from "./ownership";
 
@@ -46,7 +46,7 @@ export async function readRoster(ownerId: string, teamId: string, historyPage = 
   }, { isolationLevel: "RepeatableRead" });
 }
 
-export function addMember(ownerId: string, teamId: string, input: z.infer<typeof memberInput>) {
+export function addMember(ownerId: string, teamId: string, input: z.infer<typeof memberInput>, snapshot: PlayerSnapshot = {}) {
   return getDb().$transaction(async (tx) => {
     const team = await lockTeam(tx, ownerId, teamId);
     if (team.kind === "HOME" && !input.primaryRole) throw new ApiError(422, "ROLE_REQUIRED", "Đội nhà cần vai trò chính.");
@@ -59,7 +59,7 @@ export function addMember(ownerId: string, teamId: string, input: z.infer<typeof
       if (!rows.length) throw playerMissing();
       playerId = input.playerId;
     } else {
-      playerId = (await insertPlayer(tx, ownerId, input.player)).id;
+      playerId = (await insertPlayer(tx, ownerId, input.player, snapshot)).id;
     }
     const where = { ownerId, teamId, activeTo: null };
     if (await tx.teamRoster.findFirst({ where: { ...where, playerId }, select: { id: true } })) {

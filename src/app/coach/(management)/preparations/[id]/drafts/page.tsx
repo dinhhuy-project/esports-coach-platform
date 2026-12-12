@@ -1,4 +1,6 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
+import { WorkflowNav } from "../workflow-nav";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
@@ -46,12 +48,12 @@ export default async function DraftPage({
           {data.drafts.map((d) => (
             <li key={d.id}>
               <Link
-                href={base + "/drafts?draft=" + d.id}
+                scroll={false} href={base + "/drafts?draft=" + d.id}
                 aria-current={d.id === data.draft?.id ? "page" : undefined}
               >
                 {d.seriesId && "Fearless · Ván " + d.gameNumber + " · "}
                 {d.ownSide === "BLUE" ? "Nhà bên xanh" : "Nhà bên đỏ"} ·{" "}
-                {new Date(d.createdAt).toLocaleString("vi-VN", { timeZone: "UTC" })} UTC · {d.id.slice(0, 8)}
+                {formatDateTime(d.createdAt)} · {d.id.slice(0, 8)}
               </Link>
             </li>
           ))}
@@ -62,6 +64,7 @@ export default async function DraftPage({
   return (
     <div className="studio stack">
       <header>
+        <WorkflowNav id={id} />
         <Link href={base + "/tactics"}>← Kế hoạch chiến thuật</Link>
         <h1>Draft Studio</h1>
         <p>

@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -55,12 +56,13 @@ export default async function SeriesPage({
         <Link href={base + "/drafts"}>← Draft Studio</Link>
         <h1>Series Fearless · BO{s.bestOf}</h1>
         <p>
-          Lịch sử thực chiến · Phiên bản {s.revision} · {s.source} · {s.recordedAt}
+          Lịch sử thực chiến · Phiên bản {s.revision} · {s.source} · {formatDateTime(s.recordedAt)}
         </p>
       </header>
       <nav className="row" aria-label="Ván trong series">
         {Array.from({ length: s.bestOf }, (_, i) => (
           <Link
+            scroll={false}
             aria-current={i + 1 === game ? "page" : undefined}
             key={i}
             href={url + "?game=" + (i + 1) + (archive ? "&revision=" + s.revision : "")}
@@ -92,9 +94,9 @@ export default async function SeriesPage({
           <p>Chỉ mô phỏng · thiếu lượt chọn thực tế ván {ctx.missingGames.join(", ")}.</p>
         )}
         {s.revision > 0 && (
-          <Link href={url + "?game=" + game + "&revision=" + (s.revision - 1)}>Phiên bản lịch sử trước</Link>
+          <Link scroll={false} href={url + "?game=" + game + "&revision=" + (s.revision - 1)}>Phiên bản lịch sử trước</Link>
         )}
-        {archive && <Link href={url + "?game=" + game}>Mở lịch sử hiện tại</Link>}
+        {archive && <Link scroll={false} href={url + "?game=" + game}>Mở lịch sử hiện tại</Link>}
       </section>
       {!archive && (
         <>

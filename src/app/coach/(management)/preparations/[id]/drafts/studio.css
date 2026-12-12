@@ -12,7 +12,7 @@
 }
 .studio small,
 .studio .catalog-note {
-  color: #acbdd2;
+  color: var(--theme-muted);
 }
 .studio details > summary {
   cursor: pointer;
@@ -46,10 +46,10 @@
   overflow-wrap: anywhere;
 }
 .studio .blue {
-  --side: #60c6ff;
+  --side: var(--theme-blue);
 }
 .studio .red {
-  --side: #ff839b;
+  --side: var(--theme-red-tint);
 }
 .studio .draft-side h2 {
   color: var(--side);
@@ -88,13 +88,13 @@
   text-align: left;
   min-width: 0;
   min-height: 46px;
-  color: #f0f6ff;
-  background: #1a2b40;
-  border: 1px solid #38506c;
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-border);
   overflow-wrap: anywhere;
 }
 .studio .draft-catalog button:enabled:hover {
-  background: #29435d;
+  background: var(--theme-raised);
 }
 .studio .champ-initial,
 .studio .draft-catalog img {
@@ -104,8 +104,8 @@
   border-radius: 4px;
 }
 .studio .champ-initial {
-  background: #29465f;
-  color: #bde6ff;
+  background: var(--theme-raised);
+  color: var(--theme-text);
   display: grid;
   place-items: center;
 }
@@ -113,7 +113,7 @@
   width: auto;
 }
 .studio :focus-visible {
-  outline: 2px solid #9bdfff;
+  outline: 2px solid var(--theme-primary-tint);
   outline-offset: 2px;
 }
 @media (max-width: 700px) {
@@ -136,7 +136,7 @@
   list-style: none;
 }
 .studio .draft-slots li {
-  color: #b8c9da;
+  color: var(--theme-muted);
   min-width: 0;
   display: grid;
   align-content: center;
@@ -145,7 +145,7 @@
   min-height: 50px;
   text-align: center;
   padding: 4px 1px;
-  background: #0d1726;
+  background: var(--theme-inset);
   border: 1px solid var(--line);
   border-radius: 4px;
   font-size: 0.72rem;
@@ -215,7 +215,7 @@
 }
 .studio .advice-ranking li > span {
   display: block;
-  color: #a5dcff;
+  color: var(--theme-primary-tint);
   font-weight: 600;
 }
 .studio .advice-ranking p {

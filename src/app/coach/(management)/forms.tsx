@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { roles, type TeamData, type PlayerData, type RoleSelection } from "@/modules/teams/contracts";
 
 type FormProps = {
-  url: string; method: "POST" | "PATCH" | "DELETE"; label: string; children?: ReactNode;
+  url: string; method: "POST" | "PATCH" | "DELETE"; label: string; busyLabel?: string; children?: ReactNode;
   payload: (values: FormData) => object;
   destination?: string | ((body: { team?: TeamData; player?: PlayerData }) => string);
 };
 
-function MutationForm({ url, method, label, payload, destination, children }: FormProps) {
+function MutationForm({ url, method, label, busyLabel, payload, destination, children }: FormProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -40,7 +40,7 @@ function MutationForm({ url, method, label, payload, destination, children }: Fo
   }
   return <form onSubmit={submit}><fieldset key={generation} disabled={pending}>
     {children}
-    <button className={method === "DELETE" ? "danger" : undefined} type="submit">{pending ? "Đang lưu…" : label}</button>
+    <button className={method === "DELETE" ? "danger" : undefined} type="submit">{pending ? (busyLabel ?? "Đang lưu…") : label}</button>
   </fieldset>{error && <p role="alert">{error}</p>}{saved && <p role="status" className="ready">Đã lưu.</p>}</form>;
 }
 
@@ -61,12 +61,12 @@ export function TeamForm({ team, hasHome = false }: { team?: TeamData; hasHome?:
 }
 
 function PlayerFields({ player }: { player?: PlayerData }) {
-  return <div className="fields">
+  return <div className="fields player-fields">
     <label>Tên hiển thị<input name="displayName" required maxLength={80} defaultValue={player?.displayName} /></label>
-    <label>Game name<input name="gameName" required maxLength={64} defaultValue={player?.gameName} /></label>
-    <label>Tag line<input name="tagLine" required maxLength={32} defaultValue={player?.tagLine} /></label>
-    <label>Máy chủ LoL PC<input name="platform" required maxLength={16} defaultValue={player?.platform ?? "VN2"} /></label>
-    <label>PUUID (nếu biết)<input name="puuid" maxLength={128} defaultValue={player?.puuid ?? ""} /></label>
+    <label>Game name<input name="gameName" disabled={Boolean(player)} required maxLength={64} defaultValue={player?.gameName} /></label>
+    <label>Tag line<input name="tagLine" disabled={Boolean(player)} required maxLength={32} defaultValue={player?.tagLine} /></label>
+    <label>Máy chủ LoL PC<input name="platform" disabled={Boolean(player)} required maxLength={16} defaultValue={player?.platform ?? "VN2"} /></label>
+    {player && <label>PUUID<input name="puuid" disabled maxLength={128} defaultValue={player.puuid ?? ""} /></label>}
   </div>;
 }
 const playerValues = (f: FormData) => ({
@@ -76,8 +76,11 @@ const playerValues = (f: FormData) => ({
 
 export function PlayerForm({ player }: { player?: PlayerData }) {
   return <MutationForm url={player ? "/api/v1/players/" + player.id : "/api/v1/players"}
-    method={player ? "PATCH" : "POST"} label={player ? "Lưu hồ sơ" : "Tạo hồ sơ"} payload={playerValues}
+    method={player ? "PATCH" : "POST"} label={player ? "Lưu hồ sơ" : "Tạo hồ sơ"}
+    busyLabel={player ? undefined : "Đang xác minh tài khoản Riot…"}
+    payload={player ? (f) => ({ displayName: value(f, "displayName") }) : playerValues}
     destination={player ? undefined : (body) => "/coach/players/" + body.player!.id}>
+    {!player && <p className="muted">Xác minh Riot ID và lấy avatar, cấp độ, hạng trước khi tạo hồ sơ.</p>}
     <PlayerFields player={player} />
   </MutationForm>;
 }
@@ -130,6 +133,6 @@ export function MemberActions({ url, membershipId, initial, opponent }: { url: s
 }
 
 export function DeleteForm({ url, destination, label }: { url: string; destination: string; label: string }) {
-  return <details><summary>{label}</summary><MutationForm url={url} method="DELETE" label={"Xác nhận " + label.toLowerCase()}
+  return <details className="danger-disclosure"><summary>{label}</summary><MutationForm url={url} method="DELETE" label={"Xác nhận " + label.toLowerCase()}
     destination={destination} payload={() => ({})}><p>Chỉ có thể xóa khi hồ sơ chưa có liên kết dữ liệu.</p></MutationForm></details>;
 }

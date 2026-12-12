@@ -19,5 +19,5 @@
 .scouting .item h4 {
   font-size: 1.05rem;
   font-weight: 650;
-  color: #fbb5bc;
+  color: var(--theme-red-tint);
 }

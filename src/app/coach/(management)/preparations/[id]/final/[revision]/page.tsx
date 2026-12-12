@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ownedPage } from "../../../../access";
@@ -32,6 +33,7 @@ export default async function FinalPreparation({
           <Link href={"/coach/preparations/" + id + "/tactics?revision=" + rev.data}>
             ← Phiên bản chiến thuật
           </Link>
+          <Link href={"/coach/preparations/"+id}>Tiến độ chuẩn bị trận</Link>
           <PrintButton />
         </div>
         <h1>Bản chuẩn bị trước trận</h1>
@@ -40,7 +42,7 @@ export default async function FinalPreparation({
           {sheet.opponent && " gặp " + sheet.opponent}
         </h2>
         <p>
-          {home.source} · Phiên bản {plan.revision} · Lưu lúc {plan.createdAt}
+          {home.source} · Phiên bản {plan.revision} · Lưu lúc {formatDateTime(plan.createdAt)}
         </p>
         {invalidated && (
           <strong role="status">
@@ -111,12 +113,12 @@ export default async function FinalPreparation({
         </p>
         <p>
           Catalog · {[...new Set(sheet.turns.map((t) => t.catalogVersion))].join(", ")} · Đội hình chốt lúc{" "}
-          {home.confirmedAt} · Chiến thuật sinh lúc {plan.generated.generatedAt}
+          {formatDateTime(home.confirmedAt)} · Chiến thuật sinh lúc {formatDateTime(plan.generated.generatedAt)}
         </p>
         <p>
           Scouting ·{" "}
           {plan.generated.opponent
-            ? plan.generated.opponent.version + " · " + plan.generated.opponent.asOf
+            ? plan.generated.opponent.version + " · " + formatDateTime(plan.generated.opponent.asOf)
             : "Chưa có báo cáo đã chốt"}
         </p>
       </footer>

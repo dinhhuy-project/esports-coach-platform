@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import type { Report } from "@/engines/scouting/report";
 import { phases } from "@/config/player-analytics";
@@ -16,7 +17,7 @@ export function ReportView({ report: r }: { report: Report }) {
           {r.filters.source} · Patch {r.filters.patch ?? "tất cả"} · Tối đa {r.filters.limit} trận mỗi mẫu
         </p>
         <p>
-          {r.asOf} UTC · {r.version} · Hồ sơ {r.profileVersion}
+          {formatDateTime(r.asOf)} · {r.version} · Hồ sơ {r.profileVersion}
         </p>
       </header>
       <section className="panel">

@@ -1,4 +1,6 @@
+import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
+import { QueryForm } from "../../../query-form";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { LineupService } from "@/modules/lineups/service";
@@ -36,12 +38,13 @@ export default async function Lineups({ params, searchParams }: PageProps<"/coac
         <Link href={"/coach/teams/" + id}>← {team.name}</Link>
         <h1>Phối hợp và đội hình</h1>
       </header>
+      {prep && <p><Link href={"/coach/preparations/" + prep.id}>Tiến độ chuẩn bị trận →</Link></p>}
       {prep && <Link href={"/coach/preparations/" + prep.id + "/tactics"}>Kế hoạch chiến thuật</Link>}
       {prep?.opponentId && <Link href={"/coach/teams/" + prep.opponentId + "/scouting?prep=" + prep.id + (prep.scoutingId ? "&report=" + prep.scoutingId : "")}>
         {prep.scoutingId ? "Mở báo cáo đối thủ đã chốt" : "Chọn báo cáo đối thủ cho hồ sơ"}
       </Link>}
       {!prep?.confirmation && (
-        <form method="get" className="panel slots">
+        <QueryForm className="panel slots">
           {prep && <input type="hidden" name="prep" value={prep.id} />}
           <label>
             Nguồn dữ liệu
@@ -60,9 +63,9 @@ export default async function Lineups({ params, searchParams }: PageProps<"/coac
             />
           </label>
           <button>Áp dụng bộ lọc</button>
-        </form>
+        </QueryForm>
       )}
-      {prep?.context && <p>Ma trận của bản sinh đã lưu · {ctx.asOf} UTC</p>}
+      {prep?.context && <p>Ma trận của bản sinh đã lưu · {formatDateTime(ctx.asOf)}</p>}
       <Matrix key={ctx.asOf} ctx={ctx} />
       <Workbench
         key={[prep?.id, prep?.revision, live.source, live.patch].join("/")}
@@ -79,9 +82,9 @@ export default async function Lineups({ params, searchParams }: PageProps<"/coac
         {!history.length && <p>Chưa có hồ sơ chuẩn bị.</p>}
         {history.map((h) => (
           <p className="item" key={h.id}>
-            <Link href={url + "?prep=" + h.id}>
+            <Link scroll={false} href={url + "?prep=" + h.id}>
               {h.selectedId ? "Đã xác nhận" : "Đang chuẩn bị"} · {h.opponent?.name ?? team.name} ·{" "}
-              {h.createdAt.toISOString()}
+              {formatDateTime(h.createdAt)}
             </Link>
           </p>
         ))}

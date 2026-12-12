@@ -78,11 +78,21 @@ function evaluate(game: Game, self: Slot, role: Role, asOf: number): MatchEviden
     patch: game.patch,
     championId: game.championId,
     championName: game.championName,
+    side: self.side,
+    doubleKills: stats?.doubleKills ?? null,
+    tripleKills: stats?.tripleKills ?? null,
+    quadraKills: stats?.quadraKills ?? null,
+    pentaKills: stats?.pentaKills ?? null,
+    csPerMinute: rounded(raw.cspm),
+    kills: stats?.kills ?? null,
+    deaths: stats?.deaths ?? null,
+    assists: stats?.assists ?? null,
     win: game.winningSide === null ? null : game.winningSide === self.side,
     coverage: round(coverage),
     score: rounded(score),
     weight: recencyWeight(game.playedAt, asOf),
     timeline: game.frames.length > 0,
+    objectiveEvidence: timeline.objectiveEvidence,
     metrics,
     components: scores,
     phases: byKey(phases, (p) => rounded(timeline.phases[p])),
@@ -151,7 +161,7 @@ export function calculateProfiles(input: Game[], filters: Filters, asOf: string)
       if (
         !self?.role ||
         game.source !== filters.source ||
-        game.queueId !== 420 ||
+        game.queueId !== (filters.queueId ?? 420) ||
         (filters.patch && game.patch !== filters.patch) ||
         game.duration < 300 ||
         !(Date.parse(game.playedAt) + game.duration * 1000 <= cutoff)
@@ -174,7 +184,7 @@ export function calculateProfiles(input: Game[], filters: Filters, asOf: string)
     const recent = valid.length ? valid.reduce((s, g) => s + g.weight, 0) / valid.length : 0;
     return {
       ...filters,
-      queueId: 420,
+      queueId: filters.queueId ?? 420,
       role,
       version: algorithmVersion,
       asOf,

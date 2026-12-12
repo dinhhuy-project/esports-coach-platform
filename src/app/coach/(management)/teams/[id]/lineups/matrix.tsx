@@ -1,4 +1,6 @@
 "use client";
+import { formatDateTime } from "@/lib/datetime";
+
 import { useState } from "react";
 import type { Role } from "@/config/player-analytics";
 import type { LineupContext } from "@/engines/lineup/types";
@@ -22,7 +24,7 @@ export function Matrix({ ctx }: { ctx: LineupContext }) {
       </div>
       <p className="muted">
         {ctx.source} · Solo/Duo 420 · Patch {ctx.patch ?? "tất cả"} · Giao của {ctx.limit} trận gần nhất mỗi người
-        · {ctx.asOf} UTC · {ctx.version}
+        · {formatDateTime(ctx.asOf)} · {ctx.version}
       </p>
       <div className="slots position-slots">
         {ctx.members.map((m) => (

@@ -2,8 +2,9 @@ import "server-only";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { z } from "zod";
 import { type Role } from "@/config/player-analytics";
+import { rankedOverview } from "@/engines/player/overview";
 import { calculateProfiles } from "@/engines/player/profile";
-import { profileSchema, timelinePayload, type Filters, type Game, type Source } from "@/engines/player/types";
+import { profileSchema, timelinePayload, type Filters, type Game, type Source, type RankedQueue } from "@/engines/player/types";
 import { statsSchema } from "@/integrations/riot/contracts";
 import { playerMissing } from "@/modules/players/service";
 import { ApiError } from "@/lib/api";
@@ -23,7 +24,7 @@ export async function loadGames(
     JOIN players a ON a.owner_id=p.owner_id AND a.id=${playerId}::uuid
       AND (a.id=p.player_id OR (p.player_id IS NULL AND a.puuid=p.external_puuid))
     WHERE m.owner_id=${ownerId}::uuid AND p.role IS NOT NULL
-      AND m.source=${filters.source}::"MatchSource" AND m.queue_id=420 AND m.duration_seconds>=300
+      AND m.source=${filters.source}::"MatchSource" AND m.queue_id=${filters.queueId ?? 420} AND m.duration_seconds>=300
       AND m.played_at<=${asOf} AND m.played_at + m.duration_seconds * interval '1 second' <= ${asOf}
       ${filters.patch ? Prisma.sql`AND m.patch=${filters.patch}` : Prisma.empty}
     ORDER BY m.played_at DESC, m.external_match_id COLLATE "C" ASC LIMIT ${filters.limit}`;
@@ -108,25 +109,27 @@ export class AnalyticsService {
       for (const p of profiles) {
         const data = { algorithmVersion: p.version, computedAt: asOf, profile: profileSchema.parse(p) };
         await tx.playerRoleProfile.upsert({
-          where: { playerId_role_source: { playerId, role: p.role, source: p.source } },
-          create: { ownerId, playerId, role: p.role, source: p.source, ...data },
+          where: { playerId_role_source_queueId: { playerId, role: p.role, source: p.source, queueId: p.queueId } },
+          create: { ownerId, playerId, role: p.role, source: p.source, queueId: p.queueId, ...data },
           update: data,
         });
       }
       return { computedAt: asOf.toISOString(), samples: profiles.map(({ role, sample }) => ({ role, sample })) };
     });
   }
-  async read(ownerId: string, playerId: string, source: Source, role?: Role, page = 1) {
+  async read(ownerId: string, playerId: string, source: Source, role?: Role, page = 1, queueId: RankedQueue = 420) {
     if (!(await this.db.player.findFirst({ where: { id: playerId, ownerId }, select: { id: true } })))
       throw playerMissing();
     const rows = await this.db.playerRoleProfile.findMany({
-      where: { ownerId, playerId, source, ...(role ? { role } : {}) },
+      where: { ownerId, playerId, source, queueId },
       orderBy: { role: "asc" },
       select: { profile: true, overrides: true },
     });
+    const parsed = rows.map((row) => ({ ...row, profile: profileSchema.parse(row.profile) }));
     return {
-      profiles: rows.map((row) => {
-        const { history, ...profile } = profileSchema.parse(row.profile);
+      overview: rankedOverview(parsed.map((r) => r.profile)),
+      profiles: parsed.filter((r) => !role || r.profile.role === role).map((row) => {
+        const { history, ...profile } = row.profile;
         const visible = history.slice((page - 1) * pageSize, page * pageSize);
         const decisions = decisionsSchema.parse(row.overrides);
         return {
@@ -139,9 +142,9 @@ export class AnalyticsService {
       }),
     };
   }
-  async classify(ownerId: string, playerId: string, input: z.infer<typeof overrideInput>) {
+  async classify(ownerId: string, playerId: string, input: Omit<z.infer<typeof overrideInput>, "queueId"> & { queueId?: RankedQueue }) {
     return this.write(ownerId, playerId, async (tx) => {
-      const key = { playerId, role: input.role, source: input.source };
+      const key = { playerId, role: input.role, source: input.source, queueId: input.queueId ?? 420 };
       const row = await tx.playerRoleProfile.findFirst({ where: { ownerId, ...key } });
       if (!row || !profileSchema.parse(row.profile).pool.some((c) => c.id === input.championId)) {
         throw new ApiError(404, "POOL_ENTRY_NOT_FOUND", "Không tìm thấy tướng trong hồ sơ này.");
@@ -154,7 +157,7 @@ export class AnalyticsService {
         changedAt: new Date().toISOString(),
       };
       decisions[input.championId] = decision;
-      await tx.playerRoleProfile.update({ where: { playerId_role_source: key }, data: { overrides: decisions } });
+      await tx.playerRoleProfile.update({ where: { playerId_role_source_queueId: key }, data: { overrides: decisions } });
       return { decision };
     });
   }

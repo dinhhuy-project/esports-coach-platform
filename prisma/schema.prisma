@@ -103,6 +103,8 @@ model Player {
   tagLine       String              @map("tag_line")
   platform      String
   puuid         String?
+  riotProfile   Json?               @map("riot_profile")
+  flexRank      Json?               @map("flex_rank")
   soloRank      Json?               @map("solo_rank")
   owner         User                @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   rosters       TeamRoster[]
@@ -129,7 +131,9 @@ model PlayerRoleProfile {
   overrides        Json        @default("{}")
   player           Player      @relation(fields: [playerId, ownerId], references: [id, ownerId], onDelete: Cascade, onUpdate: Restrict)
 
-  @@id([playerId, role, source])
+  queueId          Int         @default(420) @map("queue_id")
+
+  @@id([playerId, role, source, queueId])
   @@map("player_role_profiles")
 }
 

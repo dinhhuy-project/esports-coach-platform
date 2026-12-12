@@ -13,7 +13,7 @@ export const playerInput = z.strictObject({
   tagLine: text(32).refine((s) => !s.includes("#")), platform: text(16).toUpperCase(),
   puuid: text(128).nullable().optional(),
 });
-export const playerPatch = playerInput.partial().refine(nonempty);
+export const playerPatch = playerInput.pick({ displayName: true });
 const roleFields = { primaryRole: z.enum(Role).nullable(), eligibleRoles: z.array(z.enum(Role)).max(roles.length) };
 export type RoleSelection = { primaryRole: Role | null; eligibleRoles: Role[] };
 const validRoles = ({ primaryRole, eligibleRoles }: RoleSelection) =>

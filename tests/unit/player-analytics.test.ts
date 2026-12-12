@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { normalize, composite, consistency, effectiveSample } from "@/engines/player/math";
+import { performanceMetrics } from "@/engines/player/performance";
+import { rankedOverview } from "@/engines/player/overview";
 import { calculateProfiles } from "@/engines/player/profile";
 import { timelineMetrics } from "@/engines/player/timeline";
 import { analyticsGame, cutoff, demoFilter } from "../../prisma/fixtures/player-analytics";
@@ -170,4 +172,62 @@ it("shows the available raw weight while withholding a score when the role's cor
   expect(profile.coverage).toBeCloseTo(0.79);
   expect(profile.performance).toBeNull();
   expect(profile.components.vision.score).toBeNull();
+});
+
+it("keeps historical snapshots without K/D/A usable and separates missing results from defeats", () => {
+  const solo = analyticsGame();
+  const ranked = { ...analyticsGame(2, "SUPPORT"), queueId: 440, winningSide: null };
+  const profiles = calculateProfiles([solo, ranked], { ...demoFilter, queueId: 440 }, cutoff);
+  const game = profiles[4].history[0];
+  delete game.kills;
+  game.playedAt = "2026-12-06T18:00:00.000Z";
+  expect(rankedOverview(profiles).activity[0]).toEqual({ startHour: 0, games: 1 });
+  expect(rankedOverview(profiles)).toMatchObject({ games: 1, wins: 0, losses: 0, winRate: null,
+    kda: null, kdaGames: 0, csPerMinute: { count: 1 }, recent: [{ id: ranked.id, win: null }] });
+});
+
+it("summarizes sides, weekday rollover, champion classes and multikills with missing counters", () => {
+  const game = analyticsGame();
+  game.championId = 86;
+  game.playedAt = "2026-12-05T18:00:00.000Z";
+  game.slots[0].stats!.doubleKills = 0;
+  game.slots[0].stats!.pentaKills = 1;
+  const result = rankedOverview(calculateProfiles([game], demoFilter, cutoff));
+  expect(result.duration).toBe(1800);
+  expect(result.weekdays[6]).toMatchObject({ games: 1, wins: 1 });
+  expect(result.sides[0]).toMatchObject({ games: 1, results: 1, wins: 1 });
+  expect(result.doubleKills).toEqual({ total: 0, count: 1 });
+  expect(result.tripleKills).toEqual({ total: null, count: 0 });
+  expect(result.pentaKills).toEqual({ total: 1, count: 1 });
+  expect(result.classes).toEqual([{ name: "Fighter", count: 1 }]);
+});
+
+it("maps raw performance metrics to seven display axes while keeping null, zero and overflow", () => {
+  const overview = rankedOverview([]);
+  overview.kda = 12;
+  overview.kdaGames = 1;
+  overview.visionPerMinute = {mean:0,count:1};
+  const metrics = performanceMetrics(overview);
+  expect(metrics).toHaveLength(7);
+  expect(metrics[0]).toMatchObject({value:12,score:100,count:1});
+  expect(metrics[1]).toMatchObject({value:null,score:null,count:0});
+  expect(metrics[6]).toMatchObject({value:0,score:0,count:1});
+});
+
+it("uses observable objective participation while exposing unknown assistance separately", () => {
+  const game = analyticsGame();
+  game.frames.forEach((f) => { f.events = []; });
+  game.frames[10].events = [
+    {type:"ELITE_MONSTER_KILL",timestamp:600000,killerId:2},
+    {type:"BUILDING_KILL",timestamp:600001,killerId:2,assistingParticipantIds:[]},
+    {type:"ELITE_MONSTER_KILL",timestamp:600002,killerId:1},
+    {type:"ELITE_MONSTER_KILL",timestamp:600003,killerId:6,assistingParticipantIds:[]},
+  ];
+  expect(timelineMetrics(game,game.slots[0],"TOP")).toMatchObject({
+    objectives:0.5, objectiveEvidence:{value:0.5,observed:2,credited:1,unknown:1},
+  });
+  game.frames[10].events = [{type:"BUILDING_KILL",timestamp:600001,killerId:2}];
+  expect(timelineMetrics(game,game.slots[0],"TOP").objectives).toBeNull();
+  game.frames[10].events[0].assistingParticipantIds = [];
+  expect(timelineMetrics(game,game.slots[0],"TOP").objectives).toBe(0);
 });

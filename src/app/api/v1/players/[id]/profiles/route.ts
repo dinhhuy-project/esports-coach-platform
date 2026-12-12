@@ -19,7 +19,7 @@ export function GET(request: NextRequest, ctx: Context) {
   return api(async () => {
     const { owner, id, service } = await access(request, ctx);
     const query = validate(profileQuery, Object.fromEntries(request.nextUrl.searchParams));
-    return json(await service.read(owner, id, query.source, query.role, query.page));
+    return json(await service.read(owner, id, query.source, query.role, query.page, query.queueId));
   });
 }
 export function POST(request: NextRequest, ctx: Context) {

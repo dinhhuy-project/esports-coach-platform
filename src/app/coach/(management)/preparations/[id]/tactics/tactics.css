@@ -16,12 +16,12 @@
   min-height: 4rem;
   padding: 0.55rem 0.7rem;
   color: inherit;
-  background: #0f1929;
-  border: 1px solid #475569;
+  background: var(--theme-inset);
+  border: 1px solid var(--theme-border);
   border-radius: 0.4rem;
   resize: vertical;
 }
 .tactics textarea:focus-visible {
-  outline: 2px solid #7dd3fc;
+  outline: 2px solid var(--theme-primary-tint);
   outline-offset: 2px;
 }

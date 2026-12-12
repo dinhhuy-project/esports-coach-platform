@@ -6,7 +6,7 @@ import { seedDemo } from "../../prisma/demo";
 import { testDatabaseUrl } from "../database";
 
 test.use({ trace: "off" });
-test("creates a private VN sync, displays missing credentials, and isolates jobs and match history", async ({ page, playwright }) => {
+test("creates a private VN sync, displays missing credentials, and isolates jobs and match history", async ({ page, playwright }, info) => {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
   const headers = { origin: "http://127.0.0.1:4173" };
   const credentials = () => ({ email: crypto.randomUUID() + "@example.test", password: crypto.randomUUID() });
@@ -22,7 +22,8 @@ test("creates a private VN sync, displays missing credentials, and isolates jobs
     }
     await page.goto("/coach/sync");
     await page.getByRole("link", { name: "Fixture Sync" }).click();
-    await expect(page.getByText("Chưa đồng bộ hạng.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Hạng Solo/Duo", exact: true }).getByText("Chưa đồng bộ hạng.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Chưa có ảnh đại diện Riot" })).toBeVisible();
     await page.getByRole("button", { name: "Đồng bộ lịch sử Riot" }).click();
     await expect(page.getByText("Đồng bộ thất bại", { exact: true })).toBeVisible();
     await expect(page.getByText("Mã đồng bộ · RIOT_KEY_MISSING")).toBeVisible();
@@ -48,10 +49,80 @@ test("creates a private VN sync, displays missing credentials, and isolates jobs
     await expect(page.getByText("Hoàn tất", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText("Đã xử lý 0 / 0 trận · Đã lưu 0")).toBeVisible();
+    await expect.poll(() => db.playerRoleProfile.count({where:{playerId:p.id,source:"RIOT",queueId:420}})).toBe(5);
+    // Explicit offline match fixtures for both queue tabs and their real champion images.
+    await db.champion.createMany({ data: [
+      { id: 266, name: "Aatrox", slug: "Aatrox", catalogVersion: "16.24.1" },
+      { id: 3, name: "Galio", slug: "Galio", catalogVersion: "16.24.1" },
+    ], skipDuplicates: true });
+    for (const [queueId, championId] of [[420, 266], [440, 3]]) {
+      const match = await db.match.create({ data: {
+        ownerId: owners[0], externalMatchId: "VN2_UI_" + crypto.randomUUID(), source: "RIOT",
+        queueId, patch: "16.24", durationSeconds: 1800, playedAt: new Date("2026-12-10T10:00:00Z"),
+      } });
+      await db.matchParticipant.create({ data: {
+        ownerId: owners[0], matchId: match.id, participantSlot: 1,
+        playerId: p.id, side: "BLUE", role: "MID", championId,
+      } });
+    }
+    const fetchedAt = new Date().toISOString();
+    const rank = (queueType: string, tier: string) => ({ platform: "VN2", fetchedAt,
+      entry: { queueType, tier, rank: "II", leaguePoints: 65, wins: 335, losses: 325 } });
+    await db.player.update({ where: { id: p.id }, data: {
+      riotProfile: { fetchedAt, profileIconId: 29, summonerLevel: 734, mastery: null },
+      soloRank: rank("RANKED_SOLO_5x5", "EMERALD"), flexRank: rank("RANKED_FLEX_SR", "DIAMOND"),
+    } });
+    // Serve the real Riot icon from a local fixture so browser checks stay offline.
+    await page.route("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/29.png",
+      (route) => route.fulfill({ path: "tests/fixtures/riot-profile-icon-29.png", contentType: "image/png" }));
+    await page.reload();
+    const overview = page.getByRole("region", { name: "Tài khoản và xếp hạng", exact: true });
+    await expect(overview.getByLabel("Cấp tài khoản 734")).toBeVisible();
+    await expect(overview.getByRole("heading", { name: "Lục Bảo 2", exact: true })).toBeVisible();
+    await expect(overview.getByRole("heading", { name: "Kim Cương 2", exact: true })).toBeVisible();
+    const avatar = overview.getByRole("img", { name: "Ảnh đại diện tài khoản Riot" });
+    await expect.poll(() => avatar.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const avatarBox = (await avatar.boundingBox())!;
+    const soloBox = (await overview.getByRole("region", { name: "Hạng Solo/Duo", exact: true }).boundingBox())!;
+    const flexBox = (await overview.getByRole("region", { name: "Hạng Linh hoạt", exact: true }).boundingBox())!;
+    expect(soloBox.x).toBeGreaterThan(avatarBox.x + avatarBox.width);
+    expect(flexBox.x).toBeGreaterThan(soloBox.x);
+    const queues = page.getByRole("navigation", { name: "Hàng chờ xếp hạng" });
+    const solo = queues.getByRole("link", { name: "Xếp hạng Đơn/Đôi", exact: true });
+    const flex = queues.getByRole("link", { name: "Xếp hạng Linh hoạt", exact: true });
+    await expect(solo).toHaveAttribute("aria-current", "page");
+    await expect(flex).not.toHaveAttribute("aria-current", "page");
+    await expect(solo).not.toHaveCSS("background-color", await flex.evaluate((el) => getComputedStyle(el).backgroundColor));
+    const image = page.locator(".recent-match img");
+    await expect(image).toHaveCount(1);
+    await expect(image).toHaveAttribute("src", "/draft/16.24.1/266.png");
+    await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await flex.click();
+    await expect(flex).toHaveAttribute("aria-current", "page");
+    await expect(solo).not.toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Trận Linh hoạt đã nhập gần nhất" })).toBeVisible();
+    await expect(image).toHaveAttribute("src", "/draft/16.24.1/3.png");
+    await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath("player-history-desktop.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(flex).toBeVisible();
+    await expect(overview.getByRole("heading", { name: "Kim Cương 2", exact: true })).toBeVisible();
+    await expect(overview.getByLabel("Cấp tài khoản 734")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath("player-history-mobile.png"), fullPage: true });
+    await page.unroute("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/29.png");
+    await page.route("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/profileicon/29.png",
+      (route) => route.abort());
+    await page.reload();
+    await expect(page.getByRole("img", { name: "Chưa có ảnh đại diện Riot" })).toBeVisible();
+    await expect(page.getByLabel("Cấp tài khoản 734")).toBeVisible();
   } finally {
     await other.dispose();
     const where = { ownerId: { in: owners } };
-    await db.$transaction([db.syncJob.deleteMany({ where }), db.player.deleteMany({ where }), db.team.deleteMany({ where }),
+    await db.$transaction([db.syncJob.deleteMany({ where }), db.matchParticipant.deleteMany({ where }),
+      db.match.deleteMany({ where }), db.player.deleteMany({ where }), db.team.deleteMany({ where }),
       db.user.deleteMany({ where: { id: { in: owners } } })]);
     await db.$disconnect();
   }

@@ -1,4 +1,6 @@
 "use client";
+import { formatDateTime } from "@/lib/datetime";
+
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -7,9 +9,8 @@ import type { JobView } from "@/modules/sync/service";
 const labels = { PENDING: "Chờ chạy lô tiếp", RUNNING: "Đang xử lý", PAUSED: "Tạm dừng",
   PARTIAL: "Hoàn tất một phần", COMPLETED: "Hoàn tất", FAILED: "Đồng bộ thất bại" };
 
-export function SyncPanel({ playerId, latest: saved, opponent }: { playerId: string; latest: JobView | null; opponent?: boolean }) {
+export function SyncPanel({ playerId, latest: saved, queueId }: { playerId: string; latest: JobView | null; queueId: 420 | 440 }) {
   const router = useRouter();
-  const [queueId, setQueue] = useState(420);
   const [count, setCount] = useState(50);
   const [busy, setBusy] = useState(false);
   const [observed, setObserved] = useState<JobView | null>(null);
@@ -35,6 +36,13 @@ export function SyncPanel({ playerId, latest: saved, opponent }: { playerId: str
         if (!response.ok) { setError(data.error.message); break; }
         const job: JobView = data.job;
         setObserved(job);
+        if (job.status === "COMPLETED" || job.status === "PARTIAL") {
+          const analysis = await fetch("/api/v1/players/" + playerId + "/profiles", {
+            method: "POST", signal: request.signal, headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({source:"RIOT",queueId:job.queueId,limit:count,patch:null}),
+          });
+          if (!analysis.ok) setError("Trận đã được lưu. Chưa thể cập nhật phân tích, hãy đồng bộ lại để thử.");
+        }
         if (job.status !== "PENDING") break;
         route = "/api/v1/sync/jobs/" + job.id + "/run";
         body = "{}";
@@ -53,10 +61,10 @@ export function SyncPanel({ playerId, latest: saved, opponent }: { playerId: str
       {(latest.skipped > 0 || latest.missingDetails > 0 || latest.missingTimelines > 0) &&
         <p>Bỏ qua {latest.skipped} · Thiếu chi tiết {latest.missingDetails} · Thiếu timeline {latest.missingTimelines}</p>}
       {latest.errorCode && <p>Mã đồng bộ · {latest.errorCode}</p>}
-      {latest.retryAt && <p>Có thể thử lại từ {latest.retryAt} (UTC).</p>}
-      {latest.status === "RUNNING" && latest.leaseUntil && <p>Có thể tiếp tục lô bị gián đoạn từ {latest.leaseUntil} (UTC).</p>}
+      {latest.retryAt && <p>Có thể thử lại từ {formatDateTime(latest.retryAt)}.</p>}
+      {latest.status === "RUNNING" && latest.leaseUntil && <p>Có thể tiếp tục lô bị gián đoạn từ {formatDateTime(latest.leaseUntil)}.</p>}
     </div>}
-    {!running && <>{opponent && <label>Hàng chờ<select value={queueId} onChange={(e) => setQueue(Number(e.target.value))}><option value={420}>Solo/Duo · Cá nhân</option><option value={440}>Flex · Tìm trận của đội</option></select></label>}<label>{queueId === 420 ? "Số trận Solo/Duo gần nhất" : "Số trận Flex gần nhất"}<select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+    {!running && <><label>{queueId === 420 ? "Số trận Solo/Duo gần nhất" : "Số trận Flex gần nhất"}<select value={count} onChange={(e) => setCount(Number(e.target.value))}>
       {[30, 40, 50].map((n) => <option key={n}>{n}</option>)}</select></label>
       <button disabled={busy} onClick={() => submit("start")}>Đồng bộ lịch sử Riot</button></>}
     {running && <button disabled={busy} onClick={() => submit("run")}>Chạy lô tiếp theo</button>}

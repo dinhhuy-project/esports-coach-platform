@@ -1,0 +1,64 @@
+/* Warm earth / cream / midnight palette selected from the user's reference image.
+   Legacy colour aliases keep existing components on one shared theme. */
+:root {
+  --theme-brown:#783f04;
+  --theme-amber:#d59440;
+  --theme-cream:#fff4bd;
+  --theme-midnight:#25213f;
+  --theme-olive:#c4c6a8;
+  --theme-primary:var(--theme-amber);
+  --theme-side-blue:#8fbbdf;
+  --theme-red:#b34d3e;
+  --theme-gold:var(--theme-amber);
+  --theme-teal:#555d40;
+  --theme-purple:var(--theme-amber);
+  --theme-blue:var(--theme-primary);
+  --theme-bg:#17142a;
+  --theme-inset:#1d1a33;
+  --theme-surface:var(--theme-midnight);
+  --theme-raised:#302b4b;
+  --theme-border:#5d586d;
+  --theme-border-soft:#403b58;
+  --theme-text:var(--theme-cream);
+  --theme-muted:var(--theme-olive);
+  --theme-subtle:#aaa98f;
+  --theme-link:#eab76d;
+  --theme-ink:#251c12;
+  --theme-primary-tint:#edbb74;
+  --theme-active:#513920;
+  --theme-purple-tint:var(--theme-cream);
+  --theme-purple-surface:#46331f;
+  --theme-gold-tint:#eebc72;
+  --theme-gold-surface:#49371e;
+  --theme-red-tint:#f1a89b;
+  --theme-red-surface:#442a30;
+  --theme-positive:#cad39c;
+}
+@media screen {
+  body { background:var(--theme-bg); color:var(--theme-text); }
+  ::selection { background:var(--theme-purple); color:var(--theme-ink); }
+  body .squad .team-type,body .welcome-eyebrow { color:var(--theme-gold-tint); }
+  body .squad .panel > h2::before { background:var(--theme-purple); }
+  body .squad .sidebar-links a[aria-current="page"]::before { background:var(--theme-gold); }
+  body .squad .sidebar-links a[aria-current="page"] { background:var(--theme-active); border-color:var(--theme-blue); }
+  body .squad .brand-mark,.welcome-mark { background:var(--theme-purple-surface); border-color:var(--theme-purple); color:var(--theme-purple-tint); }
+  body .squad :is(form button,.account-overview-footer button,.mastery-footer button,.screen-only button):not(.danger) {
+    background:var(--theme-blue); border-color:var(--theme-blue); color:var(--theme-ink);
+  }
+  body .squad :is(form button,.account-overview-footer button,.mastery-footer button):not(.danger):enabled:hover {
+    background:var(--theme-primary-tint); border-color:var(--theme-primary-tint);
+  }
+  body .squad button.danger { background:var(--theme-red-surface); border-color:var(--theme-red); color:var(--theme-red-tint); }
+  body .squad .demo,.squad .flex-role { color:var(--theme-gold-tint); }
+  body .squad .entry-avatar[data-tone="opponent"],.squad .entry-badge[data-tone="opponent"] {
+    background:var(--theme-purple-surface); border-color:var(--theme-purple); color:var(--theme-purple-tint);
+  }
+  body .squad .progress-track [data-state="current"] .progress-circle {
+    background:var(--theme-blue); color:var(--theme-ink); border-color:var(--theme-primary-tint);
+  }
+  body .squad .analysis .queue-summary { --blue:var(--theme-side-blue); --red:var(--theme-red); }
+  body .squad .studio .blue { --side:var(--theme-side-blue); }
+  body .squad .studio .red { --side:var(--theme-red); }
+  body .squad .studio .red h2 { color:var(--theme-red-tint); }
+  body .squad .player-fields input:disabled { background-color:var(--theme-raised); border-color:var(--theme-border); color:var(--theme-subtle); -webkit-text-fill-color:var(--theme-subtle); }
+}

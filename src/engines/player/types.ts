@@ -12,6 +12,10 @@ export type Stats = {
   totalDamageDealtToChampions: Value;
   visionScore: Value;
   wardsPlaced: Value;
+  doubleKills?: Value;
+  tripleKills?: Value;
+  quadraKills?: Value;
+  pentaKills?: Value;
 };
 export type Slot = {
   slot: number;
@@ -52,7 +56,9 @@ export const timelinePayload = z.object({
 });
 export type Frame = z.infer<typeof timelinePayload>["frames"][number];
 export type Source = "RIOT" | "DEMO";
-export type Filters = { source: Source; limit: number; patch: string | null };
+export const rankedQueue = z.union([z.literal(420), z.literal(440)]);
+export type RankedQueue = z.infer<typeof rankedQueue>;
+export type Filters = { queueId?: RankedQueue; source: Source; limit: number; patch: string | null };
 export type Game = {
   id: string;
   playedAt: string;
@@ -84,11 +90,23 @@ export const matchEvidence = z.object({
   duration: count,
   championId: count,
   championName: z.string(),
+  side: z.enum(["BLUE","RED"]).optional(),
+  doubleKills: rawCounter,
+  tripleKills: rawCounter,
+  quadraKills: rawCounter,
+  pentaKills: rawCounter,
+  csPerMinute: n.optional(),
+  kills: count.nullable().optional(),
+  deaths: count.nullable().optional(),
+  assists: count.nullable().optional(),
   win: z.boolean().nullable(),
   score: n,
   weight: z.number().nonnegative(),
   coverage: z.number(),
   timeline: z.boolean(),
+  objectiveEvidence: z.object({
+    value: n, observed: count, credited: count, unknown: count,
+  }).optional(),
   components: z.record(z.enum(components), n),
   phases: z.record(z.enum(phases), n),
   metrics: z.array(trace),
@@ -118,7 +136,7 @@ export const profileSchema = z.object({
   role: z.enum(roles),
   asOf: z.iso.datetime(),
   source: z.enum(["RIOT", "DEMO"]),
-  queueId: z.literal(420),
+  queueId: rankedQueue,
   patch: z.string().nullable(),
   patches: z.array(z.string()),
   limit: count,

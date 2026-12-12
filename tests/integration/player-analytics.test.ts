@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
 import { PrismaClient } from "@/generated/prisma/client";
+import { refreshRiotProfile } from "@/modules/players/riot-profile";
 import { AnalyticsService } from "@/modules/analytics/service";
 import { seedAnalyticsDemo } from "../../prisma/analytics-demo";
 import { demoFilter } from "../../prisma/fixtures/player-analytics";
@@ -61,6 +62,10 @@ it("reads actual M03 sync records, retains partial timeline evidence and exclude
       });
     return match;
   };
+  source.rank = async () => [
+    { queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: 1, wins: 3, losses: 4 },
+    { queueType: "RANKED_FLEX_SR", tier: "SILVER", rank: "III", leaguePoints: 40, wins: 8, losses: 2 },
+  ];
   const sync = new SyncService(db, source);
   const job = await sync.create(ownerId, player.id, 2);
   expect((await sync.run(ownerId, job.id)).status).toBe("COMPLETED");
@@ -75,6 +80,44 @@ it("reads actual M03 sync records, retains partial timeline evidence and exclude
   });
   expect(profile.history[0]).toMatchObject({ id: "VN2_70001", timeline: true, championName: "Fixture M04" });
   expect(profile.history[0].metrics.find((m) => m.metric === "kda")?.raw).toBe(3);
+  // This player has no opponent roster membership.
+  source.ids = async (_platform, _puuid, _count, queue) => queue === 440 ? ["VN2_70440"] : [];
+  const soloMatch = source.match;
+  source.match = async (...args) => {
+    const match = await soloMatch(...args);
+    match.info.queueId = 440;
+    match.info.participants[0].kills = 8;
+    return match;
+  };
+  const flexJob = await sync.create(ownerId, player.id, 1, 440);
+  expect(await sync.run(ownerId, flexJob.id)).toMatchObject({ status: "COMPLETED", stored: 1 });
+  expect(await db.player.findUniqueOrThrow({ where: { id: player.id } })).toMatchObject({
+    soloRank: { entry: { tier: "GOLD" } }, flexRank: { entry: { tier: "SILVER" } },
+  });
+  await service.refresh(ownerId, player.id, { ...demoFilter, source: "RIOT", queueId: 440 });
+  await service.classify(ownerId, player.id, { role: "TOP", source: "RIOT", queueId: 440,
+    championId: isolatedChampion, reason: "Mẫu Flex", category: "Comfort" });
+  const account = { summoner: vi.fn(async () => ({ summonerLevel: 260, profileIconId: 29 })),
+    mastery: vi.fn(async () => [{ championId: isolatedChampion, championLevel: 9, championPoints: 100000 }]) };
+  await expect(refreshRiotProfile(db, await workspace(), player.id, account)).rejects.toMatchObject({ status: 404 });
+  expect(account.summoner).not.toHaveBeenCalled();
+  // An old, still-fresh snapshot must be upgradeable to include its real icon.
+  await db.player.update({ where: { id: player.id }, data: { riotProfile: {
+    fetchedAt: new Date().toISOString(), summonerLevel: 12, mastery: null,
+  } } });
+  await refreshRiotProfile(db, ownerId, player.id, account);
+  await refreshRiotProfile(db, ownerId, player.id, account);
+  expect(account.mastery).toHaveBeenCalledTimes(1);
+  expect((await db.player.findUniqueOrThrow({ where: { id: player.id } })).riotProfile).toMatchObject({
+    summonerLevel: 260, profileIconId: 29, mastery: [{ championId: isolatedChampion, championPoints: 100000 }],
+  });
+  const flex = await service.read(ownerId, player.id, "RIOT", "TOP", 1, 440);
+  expect(flex.overview).toMatchObject({ games: 1, wins: 1, kda: 11, kdaGames: 1 });
+  expect(flex.profiles[0].history.map((g) => g.id)).toEqual(["VN2_70440"]);
+  expect(flex.profiles[0].pool[0].decision?.category).toBe("Comfort");
+  const solo = await service.read(ownerId, player.id, "RIOT", "TOP");
+  expect(solo.overview).toMatchObject({ games: 1, kda: 3 });
+  expect(solo.profiles[0].pool[0].decision).toBeNull();
 });
 it("upgrades M03 data into persisted Flex profiles, pages evidence and repeats the fixture seed safely", async () => {
   const owner = await workspace(),
@@ -87,7 +130,7 @@ it("upgrades M03 data into persisted Flex profiles, pages evidence and repeats t
   expect(profiles.map((p) => p.sample)).toEqual([7, 0, 0, 0, 5]);
   const top = profiles[0],
     support = profiles[4];
-  expect(top.version).toBe("player-1.1.0");
+  expect(top.version).toBe("player-1.2.0");
   expect(top.performance).not.toBe(support.performance);
   expect(top.history).toHaveLength(5);
   expect(top.pages).toBe(2);

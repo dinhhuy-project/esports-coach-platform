@@ -1,18 +1,19 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { categories, type Source } from "@/engines/player/types";
+import { categories, type Source, type RankedQueue } from "@/engines/player/types";
 import type { Role } from "@/config/player-analytics";
 
-function useProfileAction(id: string) {
+function useProfileAction(id: string, resource = "profiles") {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function submit(method: "POST" | "PATCH", data: object, destination?: string) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/players/" + id + "/profiles", {
+      const response = await fetch("/api/v1/players/" + id + "/" + resource, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
@@ -25,78 +26,36 @@ function useProfileAction(id: string) {
         setError((await response.json()).error.message);
         return;
       }
-      if (destination) router.replace(destination, { scroll: false });
-      router.refresh();
+      startTransition(() => {
+        if (destination) router.replace(destination, { scroll: false });
+        router.refresh();
+      });
     } catch {
       setError("Chưa thể lưu thay đổi. Hãy thử lại.");
     } finally {
       setBusy(false);
     }
   }
-  return { submit, busy, error };
+  return { submit, busy: busy || pending, error };
 }
-export function Recalculate({
-  id,
-  source,
-  role,
-  patch,
-  limit,
-}: {
-  id: string;
-  source: Source;
-  role: Role;
-  patch: string | null;
-  limit: number;
-}) {
-  const action = useProfileAction(id);
-  function handle(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const chosen = String(data.get("source"));
-    void action.submit(
-      "POST",
-      { source: chosen, limit: Number(data.get("limit")), patch: String(data.get("patch")).trim() || null },
-      "?" + new URLSearchParams({ source: chosen, role }).toString(),
-    );
-  }
-  return (
-    <form onSubmit={handle} className="analysis-filter">
-      <label>
-        Nguồn trận
-        <select name="source" defaultValue={source}>
-          <option value="RIOT">Riot · Solo/Duo</option>
-          <option value="DEMO">DEMO · Dữ liệu mẫu</option>
-        </select>
-      </label>
-      <label>
-        Giới hạn trận
-        <input name="limit" type="number" min={30} max={50} defaultValue={limit} required />
-      </label>
-      <label>
-        Patch tùy chọn
-        <input
-          name="patch"
-          placeholder="Tất cả"
-          defaultValue={patch ?? ""}
-          maxLength={7}
-          pattern="[0-9]{1,3}[.][0-9]{1,3}"
-        />
-      </label>
-      <button disabled={action.busy}>{action.busy ? "Đang tính…" : "Tính và lưu hồ sơ"}</button>
-      {action.error && <p role="alert">{action.error}</p>}
-    </form>
-  );
+export function RefreshAccount({ id, label = "Cập nhật thông thạo từ Riot" }: { id: string; label?: string }) {
+  const action = useProfileAction(id, "riot-profile");
+  return <div><button disabled={action.busy} onClick={() => action.submit("POST", {})}>
+    {action.busy ? "Đang cập nhật…" : label}
+  </button>{action.error && <p role="alert">{action.error}</p>}</div>;
 }
 export function CoachCategory({
   id,
   role,
   source,
+  queueId,
   championId,
   current,
 }: {
   id: string;
   role: Role;
   source: Source;
+  queueId: RankedQueue;
   championId: number;
   current: string | null;
 }) {
@@ -107,6 +66,7 @@ export function CoachCategory({
     void action.submit("PATCH", {
       role,
       source,
+      queueId,
       championId,
       category: data.get("category") || null,
       reason: data.get("reason"),

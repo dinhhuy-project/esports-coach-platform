@@ -1,4 +1,6 @@
 "use client";
+import { formatDateTime } from "@/lib/datetime";
+
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { roles } from "@/config/player-analytics";
@@ -74,6 +76,7 @@ export function Workbench({
       router.push(
         "?" +
           new URLSearchParams({ prep: p.id, source: live.source, ...(live.patch ? { patch: live.patch } : {}) }),
+        { scroll: false },
       ),
     );
   }
@@ -151,7 +154,7 @@ export function Workbench({
         <section className="panel">
           <h2>Đội hình đã xác nhận</h2>
           <p>
-            {objectiveLabels[frozen.objective]} · {frozen.confirmedAt} UTC · {frozen.source} · {frozen.version} ·
+            {objectiveLabels[frozen.objective]} · {formatDateTime(frozen.confirmedAt)} · {frozen.source} · {frozen.version} ·
             Bản sinh {frozen.revision}
           </p>
           <p>
@@ -164,7 +167,7 @@ export function Workbench({
         <section className="panel stack">
           <h2>So sánh đội hình</h2>
           <p>
-            {options.length} phương án hợp lệ · Bằng chứng {ctx.source} · {ctx.asOf} UTC
+            {options.length} phương án hợp lệ · Bằng chứng {ctx.source} · {formatDateTime(ctx.asOf)}
           </p>
           <div className="slots">
             {objectives.map((o) => {
@@ -270,7 +273,7 @@ export function Workbench({
                 <p key={r}>
                   {r} · {m.name} ·{" "}
                   {p
-                    ? p.valid + "/" + p.sample + " trận có điểm · " + p.version + " · " + p.asOf
+                    ? p.valid + "/" + p.sample + " trận có điểm · " + p.version + " · " + formatDateTime(p.asOf)
                     : "Chưa có hồ sơ phù hợp"}
                 </p>
               );
