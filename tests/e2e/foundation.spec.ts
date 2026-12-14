@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 test("renders the Vietnamese home page and reaches the database probe", async ({ page }) => {
   const home = await page.goto("/");
   expect(home?.status()).toBe(200);
+  expect(home?.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(home?.headers()["x-frame-options"]).toBe("DENY");
+  expect(home?.headers()["referrer-policy"]).toBe("same-origin");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { level: 1, name: "Esports Coach Platform" })).toBeVisible();
 

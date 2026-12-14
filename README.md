@@ -1,6 +1,6 @@
 # Esports Coach Platform
 
-Nền tảng hỗ trợ huấn luyện viên chuẩn bị trước trận cho Liên Minh Huyền Thoại PC. Trang chủ dẫn tới không gian HLV và endpoint kiểm tra kết nối PostgreSQL.
+Nền tảng hỗ trợ huấn luyện viên chuẩn bị trước trận theo giải đấu cho Liên Minh Huyền Thoại PC. Admin quản lý tài khoản/giải/luật; HLV quản lý đội và chọn sáu tuyển thủ đủ điều kiện dự giải. Trang chủ dẫn tới không gian HLV và endpoint kiểm tra kết nối PostgreSQL.
 
 ## Chạy trên máy phát triển
 
@@ -54,29 +54,29 @@ Migration M01 thêm bảng, enum, index và ràng buộc trong một transaction
 
 ## Quản lý đội và cầu thủ
 
-Sau khi đăng nhập tại `/coach`, mở **Đội của tôi** để thêm cầu thủ mới hoặc chọn hồ sơ đã có, khai báo vai trò chính và các vai trò phụ. **Danh sách đội** mở đội nhà và các đối thủ. **Cầu thủ** mở danh bạ để xem đội hiện hành, sửa Riot ID và PUUID nếu đã biết.
+Sau khi đăng nhập tại `/coach`, mở **Đội của tôi** để thêm cầu thủ mới hoặc chọn hồ sơ đã có, khai báo vai trò chính và các vai trò phụ. **Danh sách đội** mở đội nhà và đội khác; HLV chỉ sửa đội nhà, Admin quản lý mọi đội. **Cầu thủ** mở danh bạ để xem đội hiện hành và sửa tên hiển thị. Tạo hồ sơ mới xác minh Riot ID trước khi lưu avatar, cấp và hai hạng; định danh Riot đã tạo không chỉnh sửa qua form.
 
-Rút cầu thủ giải phóng chỗ và lưu thời điểm kết thúc. Có thể thêm lại từ hồ sơ cũ. Đổi vai trò cũng giữ giai đoạn trước trong lịch sử của đội. Khi đủ sáu thành viên, trang đội nhà hiển thị trạng thái đạt điều kiện số lượng. Xem các mã lỗi và cách kiểm tra qua HTTP trong [hợp đồng M02](docs/ARCHITECTURE.md#hợp-đồng-m02).
+Rút cầu thủ giải phóng chỗ và lưu thời điểm kết thúc. Có thể thêm lại từ hồ sơ cũ. Đổi vai trò cũng giữ giai đoạn trước trong lịch sử của đội. Đội có thể quản lý hơn sáu thành viên. Vào Giải đấu để chốt đúng sáu người hợp lệ; chỉ danh sách này dùng để sinh đội hình trong hồ sơ chuẩn bị. Xem các mã lỗi và cách kiểm tra qua HTTP trong [hợp đồng M02](docs/ARCHITECTURE.md#hợp-đồng-m02).
 
 ## Đồng bộ Riot và danh mục tướng
 
 Áp dụng migration bằng `npm run db:migrate` trên DB phát triển đã chọn, đặt `RIOT_API_KEY` trong môi trường server hoặc file `.env` cục bộ, rồi khởi động lại ứng dụng. Mở **Đồng bộ** tại `/coach/sync` để cập nhật danh mục tiếng Việt từ Data Dragon hoặc chọn hồ sơ cầu thủ. Riot ID của hồ sơ gồm game name, tag line và máy chủ thực tế, ví dụ `VN2`. Hệ thống tra PUUID từ Riot ID.
 
-Trong hồ sơ, chọn **Đồng bộ lịch sử Riot** để lấy hạng và 30–50 trận Solo/Duo gần nhất (mặc định 50). Trang đang mở sẽ gửi lần lượt các lô tối đa hai trận. Sau khi đóng trang hoặc gặp giới hạn Riot, mở lại hồ sơ và chọn **Chạy lô tiếp theo** khi đến hạn. Nếu khóa hết hạn, cập nhật khóa trên server rồi chọn **Thử lại từ điểm đã lưu**. Hồ sơ hiển thị số trận thực lưu, số thiếu timeline, hạng và năm trận đã nhập gần nhất.
+Trong hồ sơ, chọn tab **Solo/Duo** hoặc **Linh hoạt**, rồi **Đồng bộ lịch sử Riot** để lấy 30–50 trận của hàng chờ đã chọn (mặc định 50). Trang đang mở sẽ gửi lần lượt các lô tối đa hai trận. Trong stack phát triển chỉ chạy web, mở lại hồ sơ và chọn **Chạy lô tiếp theo** khi đến hạn. Stack Docker M11 có worker tiếp tục các lô đến hạn kể cả khi đóng trang; vẫn tôn trọng Retry-After. Nếu khóa hết hạn, cập nhật khóa trên server rồi chọn **Thử lại từ điểm đã lưu**. Hồ sơ hiển thị số trận thực lưu, số thiếu timeline, hạng và năm trận đã nhập gần nhất.
 
 `npm test`, `npm run test:integration` và `npm run test:e2e` dùng fixture hoặc dữ liệu cục bộ. Lệnh riêng `npm run test:riot:live -- --reporter=verbose --disableConsoleIntercept` gọi Riot và Data Dragon thật cho ba Riot ID trên bảng xếp hạng VN, tối đa hai trận mỗi tài khoản mỗi lượt. Lệnh sử dụng PostgreSQL test trên cổng 55433 và dọn workspace vừa tạo. Chi tiết giao thức và giới hạn nằm trong [hợp đồng M03](docs/ARCHITECTURE.md#hợp-đồng-m03).
 
 ## Phân tích cầu thủ
 
-Mở **Cầu thủ → hồ sơ cầu thủ → Phân tích theo vai trò**. Chọn nguồn Riot, số trận và patch tùy chọn rồi bấm **Tính và lưu hồ sơ**. Sau khi đồng bộ thêm lịch sử, bấm lại để cập nhật. Trang hiển thị năm vai trò độc lập, thời gian mẫu, độ phủ, độ tin cậy và bằng chứng từng trận.
+Mở **Cầu thủ → hồ sơ cầu thủ → Phân tích theo vai trò**. Chọn nguồn, hàng chờ và vai trò để đọc hồ sơ đã lưu; trang phân tích không còn card nhập cửa sổ/tính lại. Luồng đồng bộ cập nhật hồ sơ phân tích khi hoàn tất. Trang hiển thị mẫu, độ phủ, độ tin cậy và bằng chứng từng trận, tách riêng Solo/Duo và Linh hoạt. Để thử đầy đủ offline và có sẵn hồ sơ DEMO, dùng seed Docker M11 bên dưới.
 
-Để thử bằng dữ liệu tổng hợp trên DB test đã migrate, đặt thông tin đăng nhập DEMO như hướng dẫn phía trên rồi chạy `npx prisma db seed --config prisma.test.config.ts -- --analytics`. Trong ứng dụng trỏ đến DB đó, mở **Minh · DEMO Flex**, chọn nguồn **DEMO** và tính hồ sơ. Fixture có 7 trận TOP và 5 trận SUPPORT. Chạy lại lệnh giữ nguyên lịch sử đã tạo.
+Để thử bằng dữ liệu tổng hợp trên DB test đã migrate, đặt thông tin đăng nhập DEMO như hướng dẫn phía trên rồi chạy `npx prisma db seed --config prisma.test.config.ts -- --analytics`. Seed analytics lưu sẵn hồ sơ; trong ứng dụng trỏ đến DB đó, mở **Minh · DEMO Flex** và chọn nguồn **DEMO**. Fixture có 7 trận TOP và 5 trận SUPPORT. Chạy lại lệnh giữ nguyên lịch sử đã tạo.
 
 ## Phối hợp và đội hình
 
-Mở **Đội nhà → Phối hợp và đội hình**. Chọn nguồn và patch khớp với hồ sơ đã tính ở M04. Chọn vai trò và bấm ô trong ma trận để xem hai cầu thủ đã chơi chung bao nhiêu trận. Tạo hồ sơ chuẩn bị, khóa những vị trí HLV đã chọn rồi bấm **Sinh đội hình**. Có thể so sánh mọi phương án khả thi theo ba mục tiêu, xem dự bị và chênh lệch trước khi xác nhận. Hồ sơ đã xác nhận mở lại từ mục **Hồ sơ đã lưu**.
+Mở **Đội nhà → Phối hợp và đội hình**. Chọn nguồn và patch khớp với hồ sơ đã tính ở M04. Chọn vai trò và bấm ô trong ma trận để xem hai cầu thủ đã chơi chung bao nhiêu trận. Tạo hồ sơ từ **Chuẩn bị trận** với giải và hai đội đã đăng ký; mở **Chọn đội hình**, khóa vị trí HLV đã chọn rồi bấm **Sinh đội hình**. Có thể so sánh mọi phương án khả thi theo ba mục tiêu, xem dự bị và chênh lệch trước khi xác nhận. Hồ sơ đã xác nhận mở lại từ mục **Hồ sơ đã lưu**.
 
-Để thử offline trên DB test đã migrate với tài khoản DEMO riêng và đội nhà trống, chạy `npx prisma db seed --config prisma.test.config.ts -- --lineups`. Fixture tạo sáu cầu thủ và 12 trận DEMO. Trong ứng dụng trỏ đến DB đó, mở phân tích từng cầu thủ, chọn nguồn DEMO và **Tính và lưu hồ sơ**. Trang đội hình cũng chọn nguồn DEMO. Chạy lại seed giữ nguyên roster và lịch sử mẫu đã tạo.
+Để thử offline trên DB test đã migrate với tài khoản DEMO riêng và đội nhà trống, chạy `npx prisma db seed --config prisma.test.config.ts -- --lineups`. Fixture tạo sáu cầu thủ và 12 trận DEMO. Seed lineups riêng tạo lịch sử mẫu; cần tính hồ sơ qua API profiles trước khi dùng điểm đội hình, hoặc dùng release:seed M11 để chuẩn bị tự động toàn bộ. Trang đội hình chọn nguồn DEMO. Chạy lại seed giữ nguyên roster và lịch sử mẫu đã tạo.
 
 ## Phiên bản
 
@@ -94,7 +94,7 @@ Các phiên bản npm trực tiếp nằm trong `package.json`. Dùng `npm ci` �
 
 ## Báo cáo đối thủ
 
-Mở **Danh sách đội → đội đối thủ**, thêm cầu thủ bằng Riot ID đã biết. Có thể chọn **Chưa rõ vai trò**. Trong hồ sơ cầu thủ, đồng bộ **Solo/Duo** để xem xu hướng cá nhân hoặc **Flex** để tìm trận cả đội chơi cùng bên. Mở **Báo cáo đối thủ**, chọn nguồn, patch và số trận rồi bấm **Tạo báo cáo**. Mở tên tướng hoặc mục bằng chứng để xem các trận và mẫu số.
+HLV mở đội đối thủ từ danh sách để xem/đồng bộ dữ liệu đã biết, không sửa roster đối thủ. Admin hoặc HLV sở hữu đội quản lý tuyển thủ. Có thể chọn **Chưa rõ vai trò**. Trong hồ sơ cầu thủ, đồng bộ **Solo/Duo** để xem xu hướng cá nhân hoặc **Flex** để tìm trận cả đội chơi cùng bên. Mở **Báo cáo đối thủ**, chọn nguồn, patch và số trận rồi bấm **Tạo báo cáo**. Mở tên tướng hoặc mục bằng chứng để xem các trận và mẫu số.
 
 Để lưu bản đang xem, chọn một hồ sơ chuẩn bị có đúng đối thủ rồi bấm **Chốt bản đang xem**. Có thể tạo hồ sơ chuẩn bị từ **Đội nhà → Phối hợp và đội hình**. Khi mở lại hồ sơ đó, liên kết **Mở báo cáo đối thủ đã chốt** dẫn về đúng phiên bản.
 
@@ -123,3 +123,25 @@ Dùng **Hiệu chỉnh lượt chọn thực tế** khi cần sửa dữ liệu.
 Trong **Draft Studio**, đến lượt đội nhà, mở **Phân tích draft** để xem **Must-Ban** ở lượt cấm hoặc **Smart Pick** ở lượt chọn. Mở **Cơ sở tính điểm** để xem trọng số, cỡ mẫu và phần dữ liệu còn thiếu. Độ phủ 10% nghĩa là gợi ý chỉ sử dụng được 10% trọng số. Bấm vào gợi ý sẽ ghi một lượt. HLV vẫn chọn vai trò trong phần phân vai.
 
 Sau khi chốt draft, mở **Xem chiến thuật từ bản draft này**, đối chiếu bốn lớp và vào **Phiên bản hiện tại**. Kiểm tra đúng kịch bản, lưu các chỉnh sửa của HLV rồi chọn **Lưu bản chuẩn bị cuối cùng**. Dùng **In bản chuẩn bị** để in hoặc lưu PDF từ trình duyệt. Liên kết theo phiên bản mở lại đúng bản đã lưu. [Hợp đồng M10](docs/ARCHITECTURE.md#hợp-đồng-m10)
+
+## M11: chạy thử và bảo vệ bằng Docker
+
+Stack này độc lập với DB phát triển, chỉ mở web tại http://127.0.0.1:4180; DB không publish port.
+
+    npm run release:init
+    npm run release:build
+    npm run release:up
+    npm run release:seed
+
+Đăng nhập bằng DEMO_EMAIL/DEMO_PASSWORD trong .env.release. Không cần Riot key để thử sáu cầu thủ Flex, đối thủ và hồ sơ hai queue. Không commit/chụp file này.
+
+[Runbook vận hành, backup và restore](docs/RELEASE.md) · [Kịch bản bảo vệ](docs/DEFENSE.md) · [Review và giới hạn nghiệm thu M11](docs/M11-REVIEW.md). HTTPS công khai mới là phương án, chưa triển khai/kiểm chứng.
+
+
+## Admin, HLV và giải đấu (R01)
+
+Xem [hướng dẫn nâng cấp, tạo Admin và thao tác từng bước](docs/TOURNAMENT-WORKFLOW.md).
+
+Luồng mới: Admin tạo tài khoản/giải và cấu hình rank + BO + Standard/Fearless → HLV quản lý roster nhiều người → chốt sáu người dự giải → chọn giải và hai đội đã đăng ký → scouting → lineup → chiến thuật → draft → bản chuẩn bị cuối. Hồ sơ cũ giữ đọc/in, không tự gán vào giải. Các hướng dẫn standalone preparation trước R01 được thay bằng luồng này.
+
+Giới hạn dữ liệu hiện tại: mọi lần đồng bộ/phân tích/scouting/synergy/đội hình mới dùng tối đa **20 trận**. Đồng bộ UI luôn lấy20 cho hàng chờ đang chọn. Nếu job cũ báo WINDOW_CHANGED, tạo lần đồng bộ mới; không tiếp tục job trên20 trận. Báo cáo hoặc phương án chưa chốt dùng cửa sổ cũ cần sinh lại trước khi chốt. Dữ liệu trận đã lưu và bản chuẩn bị đã chốt không bị xóa hay sửa ngược.

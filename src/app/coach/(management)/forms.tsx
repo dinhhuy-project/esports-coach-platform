@@ -2,6 +2,7 @@
 
 import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { closeCreationDialog } from "./creation-dialog";
 import { roles, type TeamData, type PlayerData, type RoleSelection } from "@/modules/teams/contracts";
 
 type FormProps = {
@@ -18,7 +19,8 @@ function MutationForm({ url, method, label, busyLabel, payload, destination, chi
   const [generation, setGeneration] = useState(0);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = payload(new FormData(event.currentTarget));
+    const form = event.currentTarget;
+    const data = payload(new FormData(form));
     setError(""); setSaved(false);
     start(async () => {
       try {
@@ -31,7 +33,8 @@ function MutationForm({ url, method, label, busyLabel, payload, destination, chi
         }
         if (destination) router.push(typeof destination === "string" ? destination : destination(body));
         if (method === "POST") setGeneration((n) => n + 1);
-        setSaved(true);
+        setSaved(!form.closest("dialog[data-creation-dialog]"));
+        closeCreationDialog(form);
         router.refresh();
       } catch {
         setError("Chưa thể kết nối. Vui lòng thử lại.");
@@ -46,16 +49,13 @@ function MutationForm({ url, method, label, busyLabel, payload, destination, chi
 
 const value = (fields: FormData, name: string) => String(fields.get(name) ?? "").trim();
 
-export function TeamForm({ team, hasHome = false }: { team?: TeamData; hasHome?: boolean }) {
-  const kindId = useId();
+export function TeamForm({ team, owners }: { team?: TeamData; owners?: {id:string;email:string}[] }) {
   return <MutationForm url={team ? "/api/v1/teams/" + team.id : "/api/v1/teams"}
     method={team ? "PATCH" : "POST"} label={team ? "Lưu thông tin đội" : "Tạo đội"}
     destination={team ? undefined : (body) => "/coach/teams/" + body.team!.id}
-    payload={(f) => ({ name: value(f, "name"), region: value(f, "region"), ...(!team && { kind: value(f, "kind") }) })}>
+    payload={(f) => ({ name: value(f, "name"), region: value(f, "region"), ...(!team && { kind: "HOME", ...(owners&&value(f,"ownerId")?{ownerId:value(f,"ownerId")}: {}) }) })}>
+    {!team && owners && <label>HLV được gán<select name="ownerId"><option value="">Chưa gán HLV</option>{owners.map((o)=><option key={o.id} value={o.id}>{o.email}</option>)}</select></label>}
     <label>Tên đội<input name="name" required maxLength={80} defaultValue={team?.name} /></label>
-    {!team && <div><label htmlFor={kindId}>Loại đội</label><select id={kindId} name="kind" defaultValue={hasHome ? "OPPONENT" : "HOME"}>
-      {!hasHome && <option value="HOME">Đội nhà</option>}<option value="OPPONENT">Đối thủ</option>
-    </select></div>}
     <label>Khu vực<input name="region" required maxLength={32} defaultValue={team?.region ?? "VN"} /></label>
   </MutationForm>;
 }
@@ -63,14 +63,15 @@ export function TeamForm({ team, hasHome = false }: { team?: TeamData; hasHome?:
 function PlayerFields({ player }: { player?: PlayerData }) {
   return <div className="fields player-fields">
     <label>Tên hiển thị<input name="displayName" required maxLength={80} defaultValue={player?.displayName} /></label>
-    <label>Game name<input name="gameName" disabled={Boolean(player)} required maxLength={64} defaultValue={player?.gameName} /></label>
-    <label>Tag line<input name="tagLine" disabled={Boolean(player)} required maxLength={32} defaultValue={player?.tagLine} /></label>
+    <label>Riot ID<input name="riotId" disabled={Boolean(player)} required maxLength={97}
+      placeholder="name#tag" pattern="[^#]+#[^#]+" title="Nhập Riot ID theo dạng name#tag."
+      defaultValue={player?player.gameName+"#"+player.tagLine:undefined} /></label>
     <label>Máy chủ LoL PC<input name="platform" disabled={Boolean(player)} required maxLength={16} defaultValue={player?.platform ?? "VN2"} /></label>
     {player && <label>PUUID<input name="puuid" disabled maxLength={128} defaultValue={player.puuid ?? ""} /></label>}
   </div>;
 }
 const playerValues = (f: FormData) => ({
-  displayName: value(f, "displayName"), gameName: value(f, "gameName"), tagLine: value(f, "tagLine"),
+  displayName: value(f, "displayName"), riotId: value(f, "riotId"),
   platform: value(f, "platform"), puuid: value(f, "puuid") || null,
 });
 

@@ -1,3 +1,4 @@
+import { BackButton } from "../../../back-button";
 import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { WorkflowNav } from "../workflow-nav";
@@ -21,14 +22,15 @@ export default async function TacticsPage({
   const data = await ownedPage(id, (owner, key) =>
     new TacticalService(getDb()).read(owner, key, parsed.data),
   );
+  const registered = await ownedPage(id,(owner,prep)=>getDb().matchupPreparation.findFirst({where:{id:prep,ownerId:owner},select:{tournamentId:true}}));
   const p = data.plan,
     url = "/coach/preparations/" + id + "/tactics";
   return (
     <div className="tactics stack">
-      <header>
+      <header><BackButton href={"/coach/preparations/" + id} />
         <WorkflowNav id={id} />
-        <Link href={"/coach/teams/" + data.teamId + "/lineups?prep=" + id}>← Hồ sơ đội hình</Link>
         <h1>Kế hoạch chiến thuật</h1>
+        {!registered?.tournamentId && <p>Hồ sơ lịch sử chỉ để xem; các phiên bản và bản in đã lưu vẫn được giữ nguyên.</p>}
         {data.selectedId && <Link href={"/coach/preparations/" + id + "/drafts"}>Mở Draft Studio</Link>}
       </header>
       {p && (
@@ -64,7 +66,7 @@ export default async function TacticsPage({
       {!data.selectedId ? (
         <p className="panel">Hãy chốt đội hình trong hồ sơ trước khi sinh chiến thuật.</p>
       ) : (
-        !requested && (
+        !requested && Boolean(registered?.tournamentId) && (
           <TacticalActions
             key={p?.revision ?? 0}
             id={id}

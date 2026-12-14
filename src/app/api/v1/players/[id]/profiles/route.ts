@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { api, json, readMutation, validate } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { requireCoach } from "@/modules/auth/session";
+import { requireResourceCoach as requireCoach } from "@/modules/auth/resource-session";
 import { AnalyticsService } from "@/modules/analytics/service";
 import { analyzeInput, overrideInput, profileQuery } from "@/modules/analytics/contracts";
 

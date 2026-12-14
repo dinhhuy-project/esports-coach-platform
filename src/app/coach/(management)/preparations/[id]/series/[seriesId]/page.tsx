@@ -1,3 +1,4 @@
+import { BackButton } from "../../../../back-button";
 import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,8 +53,7 @@ export default async function SeriesPage({
     archive = s.currentRevision !== s.revision;
   return (
     <div className="studio stack">
-      <header>
-        <Link href={base + "/drafts"}>← Draft Studio</Link>
+      <header><BackButton href={base + "/drafts"} />
         <h1>Series Fearless · BO{s.bestOf}</h1>
         <p>
           Lịch sử thực chiến · Phiên bản {s.revision} · {s.source} · {formatDateTime(s.recordedAt)}

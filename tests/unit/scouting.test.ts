@@ -37,9 +37,9 @@ it("reuses the role pool with the 10 games, 40%, five peer games and relative pe
   const main = (rows: typeof games) =>
     scoutPlayer(rows, demoFilter, cutoff)[0].threats.find((c) => c.id === 900004)!;
   const c = main(games.slice(0, 25));
-  expect(c).toMatchObject({ oneTrick: true, games: 10, peerGames: 15, pickRate: 0.4 });
+  expect(c).toMatchObject({ oneTrick: true, games: 10, peerGames: 10, pickRate: 0.5 });
   expect(c.threat).toBeCloseTo(40 * c.pickRate + 30 * c.adjustedWinRate! + 0.3 * c.performance!, 3);
-  expect(main(games).oneTrick).toBe(false);
+  expect(main(games)).toEqual(c);
   expect(main(games.slice(1, 20)).oneTrick).toBe(false);
   expect(main(games.slice(0, 14)).oneTrick).toBe(false);
   const equal = games.slice(0, 15).map((g, i) => ({ ...analyticsGame(i), championId: g.championId }));
@@ -125,10 +125,10 @@ it("bases Flex result confidence on known outcomes, coverage and recency at the 
     id: String(i), at: "2026-12-01T00:00:00.000Z", win: true, patch: "16.23", side: "BLUE",
     members: [], goldLeader: null, damageLeader: null,
   }));
-  expect(teamResults(games, cutoff).confidence).toBe("HIGH");
-  expect(teamResults(games, "2027-03-01T00:00:00.000Z").confidence).toBe("MEDIUM");
-  expect(teamResults(games, "2026-12-31T00:00:00.000Z").confidence).toBe("HIGH");
-  const unknown = games.slice(0, 8).map((g) => ({ ...g, win: null }));
-  expect(teamResults([...games, ...unknown], cutoff)).toMatchObject({ confidence: "MEDIUM", results: { total: 30 } });
+  expect(teamResults(games, cutoff)).toMatchObject({confidence:"MEDIUM",results:{total:20}});
+  expect(teamResults(games, "2027-03-01T00:00:00.000Z").confidence).toBe("LOW");
+  expect(teamResults(games, "2026-12-31T00:00:00.000Z").confidence).toBe("MEDIUM");
+  const unknown = games.slice(0, 8).map((g) => ({ ...g, id:"unknown"+g.id, at:"2026-12-02T00:00:00.000Z", win: null }));
+  expect(teamResults([...games, ...unknown], cutoff)).toMatchObject({ confidence: "INSUFFICIENT", results: { total: 12 } });
   expect(teamResults(unknown, cutoff)).toMatchObject({ confidence: "INSUFFICIENT", results: { total: 0, rate: null } });
 });

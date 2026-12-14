@@ -1,5 +1,5 @@
+import { BackButton } from "../../../../back-button";
 import { formatDateTime } from "@/lib/datetime";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ownedPage } from "../../../../access";
 import { getDb } from "@/lib/db";
@@ -10,6 +10,7 @@ import { Layers } from "../../tactics/layers";
 import { PrintButton } from "../print";
 import "../../tactics/tactics.css";
 import "../final.css";
+import { tournamentContext } from "@/modules/tournaments/contracts";
 
 export default async function FinalPreparation({
   params,
@@ -22,18 +23,17 @@ export default async function FinalPreparation({
   );
   const sheet = plan?.generated.finalSheet;
   if (!plan?.finalized || !sheet) notFound();
+  const context = await ownedPage(id, (owner, prep) => getDb().matchupPreparation.findFirst({where:{id:prep,ownerId:owner},select:{tournamentContext:true}}));
+  const tournament = context?.tournamentContext ? tournamentContext.parse(context.tournamentContext) : null;
   const name = (n: number | undefined) =>
     sheet.turns.find((t) => t.championId === n)?.name ?? "Chưa phân vai";
   const enemy = sheet.ownSide === "BLUE" ? "RED" : "BLUE",
     home = plan.generated.home;
   return (
     <article className="final-prep tactics stack">
-      <header>
+      <header><BackButton href={"/coach/preparations/" + id + "/tactics?revision=" + rev.data} />
+        {tournament && <p>Giải: {tournament.name} · BO{tournament.rules.bestOf} · {tournament.rules.draftMode} · Luật phiên bản {tournament.ruleVersion+1}</p>}
         <div className="row screen-only">
-          <Link href={"/coach/preparations/" + id + "/tactics?revision=" + rev.data}>
-            ← Phiên bản chiến thuật
-          </Link>
-          <Link href={"/coach/preparations/"+id}>Tiến độ chuẩn bị trận</Link>
           <PrintButton />
         </div>
         <h1>Bản chuẩn bị trước trận</h1>

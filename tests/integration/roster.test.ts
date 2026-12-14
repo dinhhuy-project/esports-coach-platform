@@ -28,17 +28,16 @@ afterAll(async () => {
   } finally { await db.$disconnect(); }
 });
 
-it("serializes competing additions, rolls back the rejected profile and preserves role and membership history", async () => {
+it("serializes additions beyond six, keeps duplicate membership protection and preserves history", async () => {
   const { coachId, teamId } = home;
   for (let i = 0; i < 5; i++) await addMember(coachId, teamId, { player: profile("Home" + i), ...top });
   await expect(readRoster(coachId, teamId, 1, "lineup")).rejects.toMatchObject({ status: 409, code: "HOME_ROSTER_SIZE" });
   const writes = await Promise.allSettled(["A", "B"].map((suffix) =>
     addMember(coachId, teamId, { player: profile("Final" + suffix), ...top })));
-  expect(writes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-  expect(writes.find((result) => result.status === "rejected")).toMatchObject({ reason: { code: "HOME_ROSTER_FULL" } });
-  const roster = await readRoster(coachId, teamId, 1, "lineup");
-  expect(roster.activeCount).toBe(6);
-  expect(await db.player.count({ where: { ownerId: coachId, gameName: { startsWith: "Final" } } })).toBe(1);
+  expect(writes.filter((result) => result.status === "fulfilled")).toHaveLength(2);
+  const roster = await readRoster(coachId, teamId);
+  expect(roster.activeCount).toBe(7);
+  expect(await db.player.count({ where: { ownerId: coachId, gameName: { startsWith: "Final" } } })).toBe(2);
   const initial = roster.active[0];
   await expect(addMember(coachId, teamId, { playerId: initial.player.id, ...top })).rejects.toMatchObject({ code: "ALREADY_ACTIVE" });
   const flex = { primaryRole: "MID" as const, eligibleRoles: ["MID", "TOP"] as ("MID" | "TOP")[] };
@@ -49,14 +48,14 @@ it("serializes competing additions, rolls back the rejected profile and preserve
   await expect(changeMember(coachId, teamId, initial.player.id, initial.id)).rejects.toMatchObject({ code: "STALE_MEMBERSHIP" });
   await changeMember(coachId, teamId, initial.player.id, updated.id);
   const archived = await readRoster(coachId, teamId);
-  expect(archived.activeCount).toBe(5);
+  expect(archived.activeCount).toBe(6);
   expect(archived.history).toHaveLength(2);
   expect(archived.history.find((row) => row.id === initial.id)?.activeTo).toEqual(updated.activeFrom);
   await expect(deletePlayer(coachId, initial.player.id)).rejects.toMatchObject({ code: "RESOURCE_IN_USE" });
   await expect(deleteTeam(coachId, teamId)).rejects.toMatchObject({ code: "RESOURCE_IN_USE" });
   const back = await addMember(coachId, teamId, { playerId: initial.player.id, ...top });
   expect(back.id).not.toBe(updated.id);
-  expect((await readRoster(coachId, teamId)).activeCount).toBe(6);
+  expect((await readRoster(coachId, teamId)).activeCount).toBe(7);
 });
 
 it("supports seven opponents and rejects nested foreign IDs without changing the roster", async () => {

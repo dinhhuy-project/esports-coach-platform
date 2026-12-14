@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { BackButton } from "../../../back-button";
+import { resourceOwner } from "@/modules/auth/authorization";
 import { InfoTip } from "./info-tip";
 import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
@@ -57,25 +60,32 @@ export default async function PlayerAnalytics({
   searchParams,
 }: PageProps<"/coach/players/[id]/analytics">) {
   const { id } = await params;
-  const query = profileQuery.safeParse(await searchParams);
+  const search = await searchParams;
+  const origin = z.uuid().safeParse(search.fromTeam);
+  const fromTeam = origin.success ? origin.data : null;
+  const originQuery = fromTeam ? "&fromTeam=" + fromTeam : "";
+  const filters = { ...search };
+  delete filters.fromTeam; // Navigation context is separate from the strict analytics filters.
+  const query = profileQuery.safeParse(filters);
   if (!query.success) notFound();
-  const player = await ownedPage(id, readPlayer),
+  const player = await ownedPage(id, readPlayer, "player"),
     coach = await pageCoach();
+  const playerOwner = await resourceOwner(coach, "player", id, "read");
+  const canEdit = await resourceOwner(coach,"player",id,"write").then(()=>true,()=>false);
   const { source, page, queueId } = query.data;
   const role = query.data.role ?? player.rosters[0]?.primaryRole ?? "TOP";
   const {
     profiles: [p], overview,
-  } = await new AnalyticsService(getDb()).read(coach.id, id, source, role, page, queueId);
+  } = await new AnalyticsService(getDb()).read(playerOwner, id, source, role, page, queueId);
   const url = (r: string, n = 1, s: string = source, queue = queueId) =>
-    "?" + new URLSearchParams({ role: r, source: s, page: String(n), queueId: String(queue) }).toString();
+    "?" + new URLSearchParams({ role: r, source: s, page: String(n), queueId: String(queue) }).toString() + originQuery;
   const points = radarAxes.map((k) => ({
     label: k === "lane" ? "Đầu trận" : labels[k],
     score: p?.radar[k].score ?? null,
   }));
   return (
     <div className="analysis stack">
-      <header>
-        <Link href={"/coach/players/" + id + "?queueId=" + queueId}>← Hồ sơ cầu thủ</Link>
+      <header><BackButton href={"/coach/players/" + id + "?queueId=" + queueId + originQuery} />
         <p className="team-type">Phân tích tuyển thủ</p>
         <h1>{player.displayName}</h1>
         <p>
@@ -121,7 +131,7 @@ export default async function PlayerAnalytics({
         <section className="panel">
           <h2>Chưa có hồ sơ {role}</h2>
           {p && <p>Chưa có trận phù hợp với vai trò và bộ lọc này.</p>}
-          <p>Để cập nhật dữ liệu phân tích, mở <Link href={"/coach/players/" + id + "?queueId=" + queueId}>hồ sơ cầu thủ</Link> và đồng bộ hàng chờ đang xem.</p>
+          <p>Để cập nhật dữ liệu phân tích, mở <Link href={"/coach/players/" + id + "?queueId=" + queueId + originQuery}>hồ sơ cầu thủ</Link> và đồng bộ hàng chờ đang xem.</p>
         </section>
       ) : (
         <>
@@ -237,13 +247,13 @@ export default async function PlayerAnalytics({
                     {c.category ?? "chưa đủ dữ liệu"}
                   </p>
                 )}
-                <CoachCategory
+                {canEdit && <CoachCategory
                   id={id}
                   role={role}
                   source={source} queueId={queueId}
                   championId={c.id}
                   current={c.decision?.category ?? null}
-                />
+                />}
               </article>
             ))}
           </section>

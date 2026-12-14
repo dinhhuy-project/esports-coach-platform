@@ -1,3 +1,8 @@
+import {statsSchema} from "@/integrations/riot/contracts";
+import type {z} from "zod";
+import {matchWindow} from "@/config/match-window";
+import {currentWindowProfile} from "@/modules/analytics/service";
+import type {Profile} from "@/engines/player/types";
 import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { lineupVersion, styleAxes, scoringWeights } from "@/config/lineup";
@@ -20,9 +25,9 @@ export async function homeTeam(tx: Tx, ownerId: string, teamId: string) {
     throw new ApiError(409, "HOME_REQUIRED", "Chỉ đội nhà có ma trận và đội hình xuất phát.");
   return team;
 }
-export function activeRoster(tx: Tx, ownerId: string, teamId: string) {
+export function activeRoster(tx: Tx, ownerId: string, teamId: string, playerIds?: string[]) {
   return tx.teamRoster.findMany({
-    where: { teamId, ownerId, activeTo: null },
+    where: { teamId, ownerId, activeTo: null, ...(playerIds ? { playerId: { in: playerIds } } : {}) },
     orderBy: { homeSlot: "asc" },
     select: {
       id: true,
@@ -33,33 +38,38 @@ export function activeRoster(tx: Tx, ownerId: string, teamId: string) {
     },
   });
 }
-async function sharedGames(
+export async function sharedGames(
   tx: Tx,
   ownerId: string,
   teamId: string,
   filters: Filters,
   asOf: Date,
-): Promise<SharedGame[]> {
+  queueId: 420 | 440 = 420,
+  playerIds?: string[],
+): Promise<(SharedGame & { endedAt: string;timelineAvailable:boolean;slots:(SharedGame["slots"][number]&{stats:z.infer<typeof statsSchema>|null;championId:number})[] })[]> {
   const shared = await tx.$queryRaw<{ match_id: string; players: Record<string, string> }[]>`
     WITH recent AS (
       SELECT r.player_id,h.match_id,h.slot FROM team_rosters r JOIN players a ON a.id=r.player_id AND a.owner_id=r.owner_id
       CROSS JOIN LATERAL (
         SELECT m.id AS match_id,p.participant_slot AS slot FROM match_participants p JOIN matches m ON m.id=p.match_id AND m.owner_id=p.owner_id
-        WHERE (p.player_id=r.player_id OR (p.player_id IS NULL AND p.external_puuid=a.puuid)) AND p.owner_id=r.owner_id AND p.role IS NOT NULL AND m.source=${filters.source}::"MatchSource"
-          AND m.queue_id=420 AND m.duration_seconds>=300 AND m.played_at+m.duration_seconds*interval '1 second'<=${asOf}
+        WHERE (p.player_id=r.player_id OR (p.player_id IS NULL AND p.external_puuid=a.puuid)) AND p.owner_id=r.owner_id ${queueId===420?Prisma.sql`AND p.role IS NOT NULL`:Prisma.empty} AND m.source=${filters.source}::"MatchSource"
+          AND m.queue_id=${queueId} AND m.duration_seconds>=300 AND m.played_at+m.duration_seconds*interval '1 second'<=${asOf}
           ${filters.patch ? Prisma.sql`AND m.patch=${filters.patch}` : Prisma.empty}
-        ORDER BY m.played_at DESC,m.external_match_id COLLATE "C" LIMIT 50
+        ORDER BY m.played_at DESC,m.external_match_id COLLATE "C" LIMIT ${matchWindow}
       ) h WHERE r.team_id=${teamId}::uuid AND r.owner_id=${ownerId}::uuid AND r.active_to IS NULL
+      ${playerIds ? Prisma.sql`AND r.player_id=ANY(${playerIds}::uuid[])` : Prisma.empty}
     ) SELECT match_id,jsonb_object_agg(slot,player_id) AS players FROM recent GROUP BY match_id HAVING count(DISTINCT player_id)>1`;
   const windows = new Map(shared.map((row) => [row.match_id, row.players]));
   const matches = await tx.match.findMany({
+    orderBy:[{playedAt:"desc"},{externalMatchId:"asc"}],
     where: { ownerId, id: { in: [...windows.keys()] } },
     select: {
       id: true,
       externalMatchId: true,
       winningSide: true,
+      playedAt:true,
       durationSeconds: true,
-      participants: { select: { participantSlot: true, role: true, side: true } },
+      participants: { select: { participantSlot: true, role: true, side: true,stats:true,championId:true } },
       timeline: { select: { status: true, payload: true } },
     },
   });
@@ -79,13 +89,18 @@ async function sharedGames(
         }
     return {
       id: m.externalMatchId,
+      at:m.playedAt.toISOString(),
+      endedAt:new Date(m.playedAt.getTime()+m.durationSeconds*1000).toISOString(),
       winner: m.winningSide,
+      timelineAvailable:timeline?.success??false,
       credits,
       slots: m.participants.map((p) => ({
         slot: p.participantSlot,
         id: windows.get(m.id)?.[p.participantSlot] ?? null,
         role: p.role,
         side: p.side,
+        stats:(()=>{const parsed=statsSchema.safeParse(p.stats);return parsed.success?parsed.data:null;})(),
+        championId:p.championId,
       })),
     };
   });
@@ -96,10 +111,12 @@ export async function loadContext(
   teamId: string,
   filters: Filters,
   locks: Locks,
+  playerIds?: string[],
 ): Promise<LineupContext> {
   await homeTeam(tx, ownerId, teamId);
-  const roster = await activeRoster(tx, ownerId, teamId),
+  const roster = await activeRoster(tx, ownerId, teamId, playerIds),
     asOf = new Date();
+  if (roster.length > 6) throw new ApiError(409, "REGISTRATION_REQUIRED", "Chọn hồ sơ chuẩn bị thuộc giải để phân tích đúng sáu tuyển thủ đã đăng ký.");
   const members: Member[] = roster.map((r) => ({
     id: r.playerId,
     membershipId: r.id,
@@ -118,8 +135,9 @@ export async function loadContext(
     },
     select: { playerId: true, role: true, profile: true },
   });
+  const profileCache=new Map<string,Profile[]>();
   for (const row of profiles) {
-    const p = profileSchema.parse(row.profile),
+    const p = await currentWindowProfile(tx,ownerId,row.playerId,profileSchema.parse(row.profile),profileCache),
       m = members.find((m) => m.id === row.playerId)!;
     if (
       !m.eligibleRoles.includes(row.role) ||
@@ -153,13 +171,14 @@ export async function loadContext(
     asOf: asOf.toISOString(),
     ...filters,
     queue: 420,
-    limit: 50,
+    limit: matchWindow,
     members,
     pairs,
     locks,
   });
 }
 export async function savePairs(tx: Tx, ownerId: string, ctx: LineupContext) {
+  if(ctx.queue!==420)throw new ApiError(422,"INVALID_QUEUE","Cache cặp chỉ dành cho Solo/Duo.");
   const rows = Object.values(ctx.pairs).map((p) => ({
     a: p.a,
     b: p.b,

@@ -53,7 +53,7 @@ test("signs in via the Vietnamese UI, persists on reload and revokes the session
   const tokenHash = createHash("sha256").update(cookie!.value).digest("hex");
   expect(await db.session.count({ where: { userId: owner.coachId, tokenHash } })).toBe(1);
   const response = await page.request.get("/api/v1/auth/session");
-  expect(await response.json()).toEqual({ coach: { id: owner.coachId, email: first.email, isDemo: true } });
+  expect(await response.json()).toEqual({ coach: { id: owner.coachId, email: first.email, isDemo: true, role: "USER", disabled: false } });
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
   expect(await db.session.count({ where: { tokenHash } })).toBe(0);
@@ -67,7 +67,7 @@ test("checks ownership for reads and writes and validates private input", async 
   expect((await request.patch(path, rename)).status()).toBe(401);
   const login = await signIn(request, second);
   expect(await login.json()).toEqual({ authenticated: true });
-  expect((await request.get(path)).status()).toBe(404);
+  expect((await request.get(path)).status()).toBe(200);
   const denied = await request.patch(path, rename);
   expect(denied.status()).toBe(404);
   const absent = await request.get(`/api/v1/teams/${randomUUID()}`);

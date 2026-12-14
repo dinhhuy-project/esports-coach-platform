@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { api, json, validate, readMutation } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { requireCoach } from "@/modules/auth/session";
+import { requireResourceCoach as requireCoach } from "@/modules/auth/resource-session";
 import { SeriesService } from "@/modules/series/service";
 import { actualInput } from "@/modules/series/contracts";
 export function PUT(request: NextRequest, ctx: RouteContext<"/api/v1/series/[id]/games/[game]/picks">) {

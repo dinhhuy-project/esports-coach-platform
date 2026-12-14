@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -31,7 +32,7 @@ test("selects pair roles, compares alternatives and reopens a confirmed lineup",
       [other, b],
     ] as const)
       expect((await client.post("/api/v1/auth/login", { headers, data })).status()).toBe(200);
-    expect((await other.get(matrix)).status()).toBe(404);
+    expect((await other.get(matrix)).status()).toBe(200);
     for (const id of ids)
       expect(
         (
@@ -41,6 +42,10 @@ test("selects pair roles, compares alternatives and reopens a confirmed lineup",
     await page.setViewportSize({ width: 1280, height: 840 });
     await page.goto("/coach/teams/" + home.teamId);
     await page.getByRole("link", { name: "Phối hợp và đội hình" }).click();
+    const tabs=page.getByRole("navigation",{name:"Loại ma trận phối hợp",exact:true});
+    await expect(tabs.getByRole("link",{name:"Ma trận Linh hoạt",exact:true})).toHaveAttribute("aria-current","page");
+    await tabs.getByRole("link",{name:"Ma trận Đơn/đôi",exact:true}).click();
+    await expect(page.getByText("15 cặp cầu thủ",{exact:true})).toBeVisible();
     await page.getByLabel("Nguồn dữ liệu").selectOption("DEMO");
     await page.evaluate(() => { document.documentElement.dataset.filterNavigation = "retained"; });
     await page.getByRole("button", { name: "Áp dụng bộ lọc" }).click();
@@ -52,7 +57,11 @@ test("selects pair roles, compares alternatives and reopens a confirmed lineup",
     await expect(page.getByText(/6 trận chung đúng bên/)).toBeVisible();
     await page.getByLabel("Vai trò của An · DEMO").selectOption("MID");
     await expect(page.getByText(/0 trận chung đúng bên/)).toBeVisible();
-    await page.getByRole("button", { name: "Tạo hồ sơ chuẩn bị" }).click();
+    const registration=await fixtureTournament(db,home.coachId,home.teamId);
+    const created=await page.request.post("/api/v1/preparations",{headers,data:registration});
+    expect(created.status()).toBe(201);
+    const createdPrep=(await created.json()).id;
+    await page.goto("/coach/teams/"+home.teamId+"/lineups?matrix=solo&source=DEMO&prep="+createdPrep);
     await expect(page.getByRole("heading", { name: "Khóa vị trí" })).toBeVisible();
     await page.locator('select[name="TOP"]').selectOption(ids[0]);
     await page.locator('select[name="BENCH"]').selectOption(ids[0]);

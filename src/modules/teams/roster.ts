@@ -4,7 +4,7 @@ import type { Prisma, TeamKind } from "@/generated/prisma/client";
 import { ApiError } from "@/lib/api";
 import { getDb } from "@/lib/db";
 import { insertPlayer, playerFields, playerMissing, type PlayerSnapshot } from "@/modules/players/service";
-import { homeCapacity, rosterSize, type memberInput, type RoleSelection } from "./contracts";
+import { rosterSize, type memberInput, type RoleSelection } from "./contracts";
 import { teamMissing } from "./ownership";
 
 const membershipFields = {
@@ -69,7 +69,7 @@ export function addMember(ownerId: string, teamId: string, input: z.infer<typeof
     if (team.kind === "HOME") {
       const occupied = await tx.teamRoster.findMany({ where, select: { homeSlot: true } });
       const slots = new Set(occupied.map((row) => row.homeSlot));
-      for (let i = 1; i <= homeCapacity; i++) {
+      for (let i = 1; i <= occupied.length + 1; i++) {
         if (!slots.has(i)) { homeSlot = i; break; }
       }
       if (homeSlot === null) throw new ApiError(409, "HOME_ROSTER_FULL", "Đội nhà đã đủ sáu cầu thủ.");

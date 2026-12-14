@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { formatDateTime } from "@/lib/datetime";
 
 import { useState, type FormEvent } from "react";
@@ -19,10 +20,8 @@ const dimLabels = {
   vision: "Kiểm soát bản đồ",
 };
 export function Workbench({
-  teamId,
   live,
   prep,
-  opponents,
 }: {
   teamId: string;
   live: LineupContext;
@@ -69,17 +68,6 @@ export function Workbench({
       setBusy(false);
     }
   }
-  function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    void post("preparations", { teamId, opponentId: f.get("opponentId") || null }, (p) =>
-      router.push(
-        "?" +
-          new URLSearchParams({ prep: p.id, source: live.source, ...(live.patch ? { patch: live.patch } : {}) }),
-        { scroll: false },
-      ),
-    );
-  }
   function generate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!prep) return;
@@ -103,20 +91,7 @@ export function Workbench({
       {!prep ? (
         <section className="panel">
           <h2>Hồ sơ chuẩn bị</h2>
-          <form onSubmit={create} className="stack">
-            <label>
-              Đội đối thủ
-              <select name="opponentId">
-                <option value="">Chọn sau</option>
-                {opponents.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button disabled={busy}>Tạo hồ sơ chuẩn bị</button>
-          </form>
+          <p>Chọn giải và đối thủ đã đăng ký để tạo hồ sơ chuẩn bị.</p><Link href="/coach/preparations">Mở chuẩn bị trận →</Link>
         </section>
       ) : (
         !frozen && (

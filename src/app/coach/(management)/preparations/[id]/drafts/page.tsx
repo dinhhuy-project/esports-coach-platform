@@ -1,3 +1,5 @@
+import { BackButton } from "../../../back-button";
+import { CreationDialog } from "../../../creation-dialog";
 import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { WorkflowNav } from "../workflow-nav";
@@ -26,12 +28,12 @@ export default async function DraftPage({
   const base = "/coach/preparations/" + id;
   const scenarios = (
     <>
-      {data.starters.length > 0 ? (
-        <NewDraft preparationId={id} />
+      {data.tournament && data.starters.length > 0 ? (
+        data.tournament?.rules.draftMode === "FEARLESS" ? <p>Giải dùng Fearless. Tạo hoặc mở series theo BO đã cấu hình.</p> : <CreationDialog title="Tạo draft Standard"><NewDraft preparationId={id} bestOf={data.tournament?.rules.bestOf}/></CreationDialog>
       ) : (
         <p>Chốt đội hình năm người để tạo bản draft.</p>
       )}
-      {data.starters.length > 0 && <NewSeries prep={id} />}
+      {data.tournament && data.starters.length > 0 && data.tournament.rules.draftMode !== "STANDARD" && <CreationDialog title="Tạo series Fearless"><NewSeries prep={id} bestOf={data.tournament?.rules.bestOf}/></CreationDialog>}
       {data.series.length > 0 && (
         <ul className="draft-list">
           {data.series.map((s) => (
@@ -64,9 +66,9 @@ export default async function DraftPage({
   return (
     <div className="studio stack">
       <header>
-        <WorkflowNav id={id} />
-        <Link href={base + "/tactics"}>← Kế hoạch chiến thuật</Link>
+        <WorkflowNav id={id}><BackButton href={"/coach/preparations/" + id} /></WorkflowNav>
         <h1>Draft Studio</h1>
+        {!data.tournament && <p>Hồ sơ lịch sử chỉ để xem. Tạo hồ sơ theo giải để cấm/chọn mới.</p>}
         <p>
           {data.draft?.series ? "Hard Fearless" : data.draft ? "Standard" : "Standard / Hard Fearless"} ·{" "}
           {data.source ?? "Chưa chốt đội hình"}
@@ -78,13 +80,13 @@ export default async function DraftPage({
             <summary>Kịch bản trong hồ sơ ({data.drafts.length})</summary>
             {scenarios}
           </details>
-          <DraftBoard
+          <fieldset disabled={!data.tournament}><DraftBoard
             key={data.draft.id}
             initial={data.draft}
             context={data.advice}
             starters={data.starters}
             demo={data.source === "DEMO"}
-          />
+          /></fieldset>
         </>
       ) : (
         <section className="panel stack">

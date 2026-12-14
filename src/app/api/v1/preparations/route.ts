@@ -1,3 +1,4 @@
+import { resourceOwner } from "@/modules/auth/authorization";
 import type { NextRequest } from "next/server";
 import { api, json, readMutation } from "@/lib/api";
 import { getDb } from "@/lib/db";
@@ -8,6 +9,7 @@ export function POST(request: NextRequest) {
   return api(async () => {
     const coach = await requireCoach(request),
       service = new LineupService(getDb());
-    return json(await service.create(coach.id, await readMutation(request, preparationInput)), 201);
+    const input = await readMutation(request, preparationInput);
+    return json(await service.create(await resourceOwner(coach, "team", input.teamId), input), 201);
   });
 }

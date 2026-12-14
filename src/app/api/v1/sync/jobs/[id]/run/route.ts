@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { api, json, readMutation, validate } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { requireCoach } from "@/modules/auth/session";
+import { requireResourceCoach as requireCoach } from "@/modules/auth/resource-session";
 import { SyncService } from "@/modules/sync/service";
 
 export function POST(request: NextRequest, ctx: RouteContext<"/api/v1/sync/jobs/[id]/run">) {

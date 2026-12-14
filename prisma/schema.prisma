@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  ADMIN
+  USER
+}
+
 enum TeamKind {
   HOME
   OPPONENT
@@ -47,11 +52,14 @@ enum JobStatus {
 
 model User {
   id           String    @id @default(uuid()) @db.Uuid
+  role         UserRole  @default(USER)
+  disabled     Boolean   @default(false)
   email        String    @unique @db.VarChar(254)
   passwordHash String    @map("password_hash")
   isDemo       Boolean   @default(false) @map("is_demo")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   sessions     Session[]
+  assignedTeam Team? @relation("AssignedCoach")
   teams        Team[]
   players      Player[]
   matches      Match[]
@@ -81,6 +89,8 @@ model LoginBucket {
 model Team {
   id               String               @id @default(uuid()) @db.Uuid
   ownerId          String               @map("owner_id") @db.Uuid
+  coachId          String?              @unique @map("coach_id") @db.Uuid
+  coach            User?                @relation("AssignedCoach", fields: [coachId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   name             String               @db.VarChar(80)
   kind             TeamKind
   region           String
@@ -88,7 +98,9 @@ model Team {
   rosters          TeamRoster[]
   homePreparations MatchupPreparation[] @relation("PreparationHome")
   awayPreparations MatchupPreparation[] @relation("PreparationOpponent")
-  scoutingReports ScoutingReport[]
+  scoutingReports ScoutingReport[] @relation("ScoutingOpponent")
+  preparedScouting ScoutingReport[] @relation("ScoutingHome")
+  registrations TournamentEntry[]
 
   @@unique([id, ownerId, kind])
   @@index([ownerId, kind])
@@ -221,7 +233,7 @@ model SyncJob {
   playerId       String    @map("player_id") @db.Uuid
   status         JobStatus @default(PENDING)
   cursor         String?
-  requestedCount Int       @default(50) @map("requested_count")
+  requestedCount Int       @default(20) @map("requested_count")
   checkpoint     Json?
   leaseToken     String?   @map("lease_token") @db.Uuid
   attempts       Int       @default(0)
@@ -270,11 +282,18 @@ model MatchupPreparation {
   revision     Int            @default(0)
   createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   context      Json?
+  tournamentId String? @map("tournament_id") @db.Uuid
+  registrationId String? @map("registration_id") @db.Uuid
+  opponentRegistrationId String? @map("opponent_registration_id") @db.Uuid
+  tournamentContext Json? @map("tournament_context")
+  tournament Tournament? @relation(fields:[tournamentId], references:[id], onDelete:Restrict)
+  registration TournamentEntry? @relation("RegisteredHome", fields:[registrationId,tournamentId,teamId], references:[id,tournamentId,teamId], onDelete:Restrict, onUpdate:Restrict)
+  opponentRegistration TournamentEntry? @relation("RegisteredOpponent", fields:[opponentRegistrationId,tournamentId,opponentId], references:[id,tournamentId,teamId], onDelete:Restrict, onUpdate:Restrict)
   reason       String?
   selectedId   String?        @map("selected_id") @db.Uuid
   confirmation Json?
   home         Team           @relation("PreparationHome", fields: [teamId, ownerId, homeKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
-  opponent     Team?          @relation("PreparationOpponent", fields: [opponentId, ownerId, opponentKind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  opponent     Team?          @relation("PreparationOpponent", fields: [opponentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   options      LineupOption[] @relation("PreparationOptions")
   scoutingId String? @map("scouting_id") @db.Uuid
   scouting ScoutingReport? @relation(fields: [scoutingId, opponentId, ownerId], references: [id, opponentId, ownerId], onDelete: Restrict, onUpdate: Restrict)
@@ -381,7 +400,9 @@ model ScoutingReport {
   kind TeamKind @default(OPPONENT)
   computedAt DateTime @map("computed_at") @db.Timestamptz(3)
   evidence Json
-  opponent Team @relation(fields: [opponentId, ownerId, kind], references: [id, ownerId, kind], onDelete: Restrict, onUpdate: Restrict)
+  preparedForTeamId String? @map("prepared_for_team_id") @db.Uuid
+  preparedForTeam Team? @relation("ScoutingHome", fields:[preparedForTeamId], references:[id], onDelete:Restrict, onUpdate:NoAction)
+  opponent Team @relation("ScoutingOpponent", fields: [opponentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   preparations MatchupPreparation[]
   @@unique([id, opponentId, ownerId])
   @@index([ownerId, opponentId, computedAt])
@@ -416,4 +437,36 @@ model LineupMember {
   @@id([optionId, playerId])
   @@unique([optionId, role])
   @@map("lineup_members")
+}
+
+
+model Tournament {
+  id String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(120)
+  revision Int @default(0)
+  rules Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  entries TournamentEntry[]
+  preparations MatchupPreparation[]
+  @@map("tournaments")
+}
+
+model TournamentEntry {
+  id String @id @default(uuid()) @db.Uuid
+  tournamentId String @map("tournament_id") @db.Uuid
+  teamId String @map("team_id") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  kind TeamKind @default(HOME)
+  revision Int @default(0)
+  ruleVersion Int @map("rule_version")
+  roster Json
+  registeredAt DateTime @default(now()) @map("registered_at") @db.Timestamptz(3)
+  tournament Tournament @relation(fields:[tournamentId],references:[id],onDelete:Restrict)
+  team Team @relation(fields:[teamId,ownerId,kind],references:[id,ownerId,kind],onDelete:Restrict,onUpdate:Restrict)
+  homePreparations MatchupPreparation[] @relation("RegisteredHome")
+  awayPreparations MatchupPreparation[] @relation("RegisteredOpponent")
+  @@unique([tournamentId,teamId])
+  @@unique([id,tournamentId,teamId])
+  @@index([ownerId,tournamentId])
+  @@map("tournament_entries")
 }

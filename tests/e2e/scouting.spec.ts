@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -34,7 +35,7 @@ test("reviews opponent evidence and reopens the same confirmed report from prepa
     expect((await page.request.post(api, { headers, data: { patch: "bad" } })).status()).toBe(422);
     const create = await page.request.post("/api/v1/preparations", {
       headers,
-      data: { teamId: home.teamId, opponentId },
+      data: await fixtureTournament(db,home.coachId,home.teamId,opponentId),
     });
     expect(create.status()).toBe(201);
     const unknownMember = { playerId:ids[4], primaryRole:null, eligibleRoles:[] };
@@ -49,10 +50,12 @@ test("reviews opponent evidence and reopens the same confirmed report from prepa
         .getByText("Chưa rõ vai trò", { exact: true }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Báo cáo đối thủ" }).click();
-    await page.getByRole("button", { name: "Tạo báo cáo" }).click();
-    await expect(page.getByText(/Riot ID chưa xác minh/)).toHaveCount(5);
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Tạo báo cáo"}).click();
+    await page.getByRole("dialog",{name:"Tạo báo cáo",exact:true}).getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
+    await expect(page.getByText(/Riot ID chưa xác minh/)).toHaveCount(6);
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Tạo báo cáo"}).click();
     await page.getByLabel("Nguồn dữ liệu").selectOption("DEMO");
-    await page.getByRole("button", { name: "Tạo báo cáo" }).click();
+    await page.getByRole("dialog",{name:"Tạo báo cáo",exact:true}).getByRole("button", { name: "Tạo báo cáo", exact: true }).click();
     await expect(page.getByText(/2 trận xác minh/)).toBeVisible();
     await expect(page.getByText(/Tử vong trước phút 15 · 8\/15/)).toBeVisible();
     await page.getByText(/Garen · .*Ứng viên chuyên tướng/).click();
@@ -67,7 +70,12 @@ test("reviews opponent evidence and reopens the same confirmed report from prepa
     await expect(page.getByText(/Đã chốt báo cáo/)).toBeVisible();
     await db.player.update({ where: { id: ids[0] }, data: { displayName: "Tên mới · DEMO" } });
     expect((await page.request.post(api, { headers, data: { source: "DEMO" } })).status()).toBe(201);
-    await page.getByRole("link", { name: "Quay lại hồ sơ chuẩn bị" }).click();
+    await expect(page.getByRole("link",{name:"Quay lại hồ sơ chuẩn bị",exact:true})).toHaveCount(0);
+    await expect(page.locator("main header").getByRole("link", { name: "Quay lại", exact:true })).toHaveAttribute("href","/coach/preparations/"+prep);
+    await page.locator("main header").getByRole("link", { name: "Quay lại", exact:true }).click();
+    await expect(page).toHaveURL("/coach/preparations/"+prep);
+    await page.getByRole("region",{name:"Tiến trình chuẩn bị trận"}).getByRole("button",{name:"Chọn đội hình",exact:true}).click();
+    await page.getByRole("link",{name:"Phân tích Flex và chọn đội hình →",exact:true}).click();
     await page.getByRole("link", { name: "Mở báo cáo đối thủ đã chốt" }).click();
     await expect(page).toHaveURL((url) => url.searchParams.get("report") === id);
     await page.reload();

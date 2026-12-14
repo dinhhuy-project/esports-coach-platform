@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { api, json, readMutation, validate } from "@/lib/api";
-import { requireCoach } from "@/modules/auth/session";
+import { requireResourceCoach as requireCoach } from "@/modules/auth/resource-session";
 import { getDb } from "@/lib/db";
 import { generateInput } from "@/modules/tactics/contracts";
 import { TacticalService } from "@/modules/tactics/service";

@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -17,7 +18,7 @@ const tactics = new TacticalService(db),
   scout = new ScoutingService(db);
 const owners: string[] = [];
 let owner: string, other: string, teamId: string, opponentId: string;
-const filters = { source: "DEMO" as const, patch: null, limit: 50 };
+const filters = { source: "DEMO" as const, patch: null, limit:20 };
 beforeAll(async () => {
   for (let i = 0; i < 2; i++)
     owners.push(
@@ -42,7 +43,7 @@ afterAll(async () => {
   }
 });
 it("requires the confirmed lineup, scopes reads and mutations and references only the selected option", async () => {
-  const prep = await lineups.create(owner, { teamId, opponentId });
+  const prep = await lineups.create(owner, await fixtureTournament(db, owner, teamId, opponentId));
   expect((await tactics.read(owner, prep.id)).plan).toBeNull();
   await expect(tactics.generate(owner, prep.id, 0)).rejects.toMatchObject({ code: "LINEUP_REQUIRED" });
   await expect(tactics.read(other, prep.id)).rejects.toMatchObject({ status: 404 });
@@ -75,7 +76,7 @@ it("requires the confirmed lineup, scopes reads and mutations and references onl
   await expect(tactics.read(owner, prep.id, 2)).rejects.toMatchObject({ status: 404 });
 });
 it("serializes edits and finalization, reads exact history and refreshes draft context without mutating the reviewed version", async () => {
-  const prep = await lineups.create(owner, { teamId, opponentId });
+  const prep = await lineups.create(owner, await fixtureTournament(db, owner, teamId, opponentId));
   await lineups.generate(owner, prep.id, { ...filters, expectedRevision: 0, locks: {} });
   const opt = (await lineups.read(owner, prep.id)).options[0];
   await lineups.confirm(owner, opt.id, 1);

@@ -30,7 +30,14 @@
     "db:seed": "prisma db seed",
     "db:seed:test": "prisma db seed --config prisma.test.config.ts",
     "db:migrate": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "admin:bootstrap": "jiti scripts/bootstrap-admin.ts",
+    "release:init": "node scripts/init-release.mjs",
+    "release:build": "docker compose --env-file .env.release -f compose.release.yaml build app",
+    "release:up": "docker compose --env-file .env.release -f compose.release.yaml up -d --wait app worker",
+    "release:seed": "docker compose --env-file .env.release -f compose.release.yaml run --rm seed",
+    "release:backup": "node scripts/release-backup.mjs backup",
+    "release:restore-test": "node scripts/release-backup.mjs rehearse"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

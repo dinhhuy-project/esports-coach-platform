@@ -16,5 +16,7 @@ Implement in dependency order; each milestone ends with verified behavior, not a
 | M09 | Fearless and Series | M08 | [Plan](plans/M09.md) |
 | M10 | Smart Pick, Must-Ban and final preparation | M07, M08, M09 | [Plan](plans/M10.md) |
 | M11 | Verification, deployment and defense | M00–M10 | [Plan](plans/M11.md) |
+| R02 | User-requested one-to-one coach/team assignment | R01 | [Plan](plans/TEAM-ASSIGNMENT.md) |
+| R01 | User-requested Admin/HLV and tournament preparation | M01, M02, M05–M09 | [Plan](plans/TOURNAMENTS.md) |
 
 See [PROGRESS.md](PROGRESS.md) for each milestone's verification status. Critical path: data -> analytics -> synergy/lineup + scouting -> tactics -> draft -> acceptance. Do not parallelize conflicting schema changes. Optional independent UI polish/test work can occur in separate worktrees after contracts stabilize.

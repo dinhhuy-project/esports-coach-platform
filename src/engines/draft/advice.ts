@@ -34,6 +34,7 @@ export type AdviceContext = {
   threats: Threat[];
   focus: Focus;
   source: string;
+  queue?:420|440;
   asOf: string;
   patch: string | null;
   scoutingUse: TacticalPlan["scoutingUse"];
@@ -63,6 +64,7 @@ export function adviceContext(plan: TacticalPlan): AdviceContext {
         : [],
     focus: plan.strategy.primary.focus,
     source: plan.home.source,
+    queue:plan.home.queue??420,
     asOf: plan.home.asOf,
     patch: plan.home.patch,
     scoutingUse: plan.scoutingUse,

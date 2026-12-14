@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CreationDialog } from "../../../creation-dialog";
 import type { SeriesView } from "@/modules/series/service";
 import { fearlessContext } from "@/engines/draft/fearless";
 
@@ -15,7 +16,7 @@ async function send(url: string, method: string, data: unknown) {
   return body;
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : "Lỗi kết nối.");
-export function NewSeries({ prep }: { prep: string }) {
+export function NewSeries({ prep, bestOf }: { prep: string; bestOf?: number }) {
   const router = useRouter(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function NewSeries({ prep }: { prep: string }) {
         try {
           const s = await send("/api/v1/series", "POST", {
             preparationId: prep,
-            bestOf: Number(f.get("bestOf")),
+            bestOf: bestOf ?? Number(f.get("bestOf")),
           });
           router.push("/coach/preparations/" + prep + "/series/" + s.id);
         } catch (e) {
@@ -42,7 +43,7 @@ export function NewSeries({ prep }: { prep: string }) {
     >
       <label>
         Thể thức series
-        <select name="bestOf" defaultValue="3">
+        <select name="bestOf" defaultValue={bestOf ?? 3} disabled={Boolean(bestOf)}>
           {[1, 3, 5].map((n) => (
             <option key={n} value={n}>
               BO{n}
@@ -76,8 +77,8 @@ export function GameForms({ series: s, game }: { series: SeriesView; game: numbe
   };
   return (
     <>
-      <form
-        className="panel draft-new"
+      <CreationDialog title={"Tạo draft ván "+game} triggerLabel={"Mở draft ván "+game}><form
+        className="draft-new"
         onSubmit={(e) => {
           e.preventDefault();
           const ownSide = new FormData(e.currentTarget).get("side");
@@ -99,7 +100,7 @@ export function GameForms({ series: s, game }: { series: SeriesView; game: numbe
           </select>
         </label>
         <button disabled={busy}>Mở draft ván {game}</button>
-      </form>
+      </form></CreationDialog>
       {ctx.missingGames.length === 0 && (
         <details className="panel">
           <summary>{old ? "Hiệu chỉnh lượt chọn thực tế" : "Ghi nhận lượt chọn thực tế"}</summary>

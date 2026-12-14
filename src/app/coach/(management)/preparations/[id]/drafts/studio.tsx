@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { closeCreationDialog } from "../../../creation-dialog";
 import { useState } from "react";
 import { roles, type Role } from "@/config/player-analytics";
 import {
@@ -33,8 +34,9 @@ async function requestDraft(url: string, method: string, payload: unknown): Prom
   return data;
 }
 const message = (error: unknown) => (error instanceof Error ? error.message : "Không kết nối được máy chủ.");
-export function NewDraft({ preparationId }: { preparationId: string }) {
+export function NewDraft({ preparationId, bestOf = 1 }: { preparationId: string; bestOf?: number }) {
   const router = useRouter();
+  const [game, setGame] = useState(1);
   const [side, setSide] = useState<DraftSide>("BLUE"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -43,10 +45,12 @@ export function NewDraft({ preparationId }: { preparationId: string }) {
       className="draft-new"
       onSubmit={async (e) => {
         e.preventDefault();
+        const form=e.currentTarget;
         setBusy(true);
         setError("");
         try {
-          const d = await requestDraft("/api/v1/drafts", "POST", { preparationId, ownSide: side });
+          const d = await requestDraft("/api/v1/drafts", "POST", { preparationId, ownSide: side, gameNumber: game });
+          closeCreationDialog(form);
           router.push(path(preparationId, d.id), { scroll: false });
           router.refresh();
         } catch (e) {
@@ -63,6 +67,7 @@ export function NewDraft({ preparationId }: { preparationId: string }) {
           <option value="RED">Đỏ · đi sau</option>
         </select>
       </label>
+      <label>Ván đấu trong BO{bestOf}<select value={game} onChange={(e)=>setGame(Number(e.target.value))}>{Array.from({length:bestOf},(_,i)=><option key={i} value={i+1}>Ván {i+1}</option>)}</select></label>
       <button disabled={busy}>{busy ? "Đang tạo…" : "Tạo draft Standard"}</button>
       {error && <p role="alert">{error}</p>}
     </form>

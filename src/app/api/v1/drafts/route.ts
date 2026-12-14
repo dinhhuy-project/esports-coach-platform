@@ -1,3 +1,4 @@
+import { resourceOwner } from "@/modules/auth/authorization";
 import type { NextRequest } from "next/server";
 import { api, json, readMutation } from "@/lib/api";
 import { getDb } from "@/lib/db";
@@ -10,7 +11,7 @@ export function POST(request: NextRequest) {
     const owner = await requireCoach(request);
     const input = await readMutation(request, newDraft);
     return json(
-      await new DraftService(getDb()).create(owner.id, input.preparationId, input.ownSide, input.series),
+      await new DraftService(getDb()).create(await resourceOwner(owner, "preparation", input.preparationId), input.preparationId, input.ownSide, input.series, input.gameNumber),
       201,
     );
   });

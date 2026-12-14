@@ -1,3 +1,4 @@
+import {boundedMatchWindow} from "@/config/match-window";
 import "server-only";
 import { z } from "zod";
 import type { RateGate } from "./rate";
@@ -60,7 +61,7 @@ export class RiotClient {
     return "https://" + routing(platform).match + ".api.riotgames.com/lol/match/v5/matches/";
   }
   ids(platform: string, puuid: string, count: number, queue: HistoryQueue = soloQueue) {
-    return this.read(this.matches(platform) + "by-puuid/" + enc(puuid) + "/ids?queue=" + queue + "&start=0&count=" + count, idsSchema, "match:ids");
+    return this.read(this.matches(platform) + "by-puuid/" + enc(puuid) + "/ids?queue=" + queue + "&start=0&count=" + boundedMatchWindow(count), idsSchema, "match:ids");
   }
   match(platform: string, id: string) {
     return this.read(this.matches(platform) + enc(id), matchSchema, "match:detail");

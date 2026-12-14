@@ -15,7 +15,7 @@ import { testDatabaseUrl } from "../database";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ getDb: () => db }));
-vi.mock("@/modules/auth/session", () => ({ requireCoach: async () => ({ id: owner }) }));
+vi.mock("@/modules/auth/session", () => ({ requireCoach: async () => ({ id: owner, role: "USER" }) }));
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
 let owner: string;
 const owners: string[] = [];
@@ -91,14 +91,15 @@ it("keeps duplicate creation safe under concurrent verification", async () => {
   expect(results.find((r) => r.status === "rejected")).toMatchObject({ reason: { status: 409 } });
   expect(await db.player.count({ where: { ownerId: owner } })).toBe(1);
 });
-it("verifies new roster profiles, checks ownership before network and rolls back at the roster cap", async () => {
+it("verifies additional roster profiles beyond six and checks ownership before network", async () => {
   const api = source(), team = await createTeam(owner, { name: "Home", kind: "HOME", region: "VN" });
   await expect(addVerifiedMember(owner, randomUUID(), { player: input(), ...roles }, api)).rejects.toMatchObject({ status: 404 });
   expect(api.account).not.toHaveBeenCalled();
   for (let i = 0; i < 6; i++) await addMember(owner, team.id, { player: input(), ...roles });
-  await expect(addVerifiedMember(owner, team.id, { player: input(), ...roles }, api)).rejects.toMatchObject({ code: "HOME_ROSTER_FULL" });
-  expect(await db.player.count({ where: { ownerId: owner } })).toBe(6);
+  await expect(addVerifiedMember(owner, team.id, { player: input(), ...roles }, api)).resolves.toMatchObject({primaryRole:"TOP"});
+  expect(await db.player.count({ where: { ownerId: owner } })).toBe(7);
   const enemy = await createTeam(owner, { name: "Enemy", kind: "OPPONENT", region: "VN" });
+  api.account.mockResolvedValue({puuid:randomUUID()});
   const member = await addVerifiedMember(owner, enemy.id, { player: input(), ...roles }, api);
   expect((await db.player.findUniqueOrThrow({ where: { id: member.player.id } })).riotProfile).toMatchObject({ profileIconId: 29 });
   const calls = api.account.mock.calls.length;
@@ -114,16 +115,44 @@ it("uses verification in both public POST handlers and rejects client-supplied s
   const request = (path: string, body: object) => new NextRequest("http://localhost"+path, {
     method: "POST", headers: { origin: "http://localhost", "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const created = await playerPost(request("/api/v1/players", input()));
+  for(const riotId of ["MissingTag","Name#","Name#VN#Extra"]){
+    expect((await playerPost(request("/api/v1/players",{displayName:"Invalid",riotId,platform:"VN2"}))).status).toBe(422);
+  }
+  expect(api.account).not.toHaveBeenCalled();
+  const created = await playerPost(request("/api/v1/players", {displayName:"Hưng",riotId:"  Số 10 Cổ Điển # 4204 ",platform:"vn2"}));
   expect(created.status).toBe(201);
   const { player } = await created.json();
+  expect(api.account).toHaveBeenCalledWith("VN2","Số 10 Cổ Điển","4204");
+  expect(player).toMatchObject({gameName:"Số 10 Cổ Điển",tagLine:"4204"});
+  expect(player).not.toHaveProperty("riotId");
   expect((await db.player.findUniqueOrThrow({ where: { id: player.id } })).riotProfile).toMatchObject({ summonerLevel: 734 });
   expect((await playerPost(request("/api/v1/players", { ...input(), soloRank: {} }))).status).toBe(422);
   api.account.mockRejectedValue(new SyncFault("RIOT_404"));
-  const team = await createTeam(owner, { name: "Enemy", kind: "OPPONENT", region: "VN" });
+  const team = await createTeam(owner, { name: "Home", kind: "HOME", region: "VN" });
   const denied = await rosterPost(request("/api/v1/teams/"+team.id+"/roster", { player: input(), ...roles }),
     { params: Promise.resolve({ id: team.id }) });
   expect(denied.status).toBe(422);
   expect(await db.teamRoster.count({ where: { teamId: team.id } })).toBe(0);
   expect(await db.player.count({ where: { ownerId: owner } })).toBe(1);
+  const calls=api.account.mock.calls.length;
+  const context={params:Promise.resolve({id:team.id})};
+  for(const player of [
+    {displayName:"Bad",riotId:"NoTag",platform:"VN2"},
+    {displayName:"Bad",riotId:"Name#VN",gameName:"Conflicting",platform:"VN2"},
+    {displayName:"Bad",riotId:"Name#VN",riotProfile:{},platform:"VN2"},
+  ]){
+    expect((await rosterPost(request("/api/v1/teams/"+team.id+"/roster",{player,...roles}),context)).status).toBe(422);
+  }
+  expect(api.account).toHaveBeenCalledTimes(calls);
+  api.account.mockResolvedValue({puuid:randomUUID()});
+  const added=await rosterPost(request("/api/v1/teams/"+team.id+"/roster",
+    {player:{displayName:"Member",riotId:"Member Name#TAG",platform:"VN2"},...roles}),context);
+  expect(added.status).toBe(201);
+  const {member}=await added.json();
+  expect(api.account).toHaveBeenLastCalledWith("VN2","Member Name","TAG");
+  const saved=await db.player.findUniqueOrThrow({where:{id:member.player.id}});
+  expect(saved).toMatchObject({gameName:"Member Name",tagLine:"TAG"});
+  expect(saved.riotProfile).toMatchObject({profileIconId:29,summonerLevel:734});
+  expect(saved.soloRank).toMatchObject({entry:{tier:"DIAMOND"}});
+  expect(saved.flexRank).toMatchObject({entry:{tier:"EMERALD"}});
 });

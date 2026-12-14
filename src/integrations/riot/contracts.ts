@@ -1,3 +1,4 @@
+import {matchWindow} from "@/config/match-window";
 import { z } from "zod";
 import type { Role } from "@/generated/prisma/enums";
 
@@ -26,7 +27,7 @@ const leagueEntry = z.object({
 });
 export const ranksSchema = z.array(leagueEntry).max(20);
 export const storedRank = z.object({ entry: leagueEntry.nullable(), fetchedAt: z.iso.datetime(), platform: identifier });
-export const idsSchema = z.array(matchId).max(50);
+export const idsSchema = z.array(matchId).max(matchWindow);
 export const statsSchema = z.object({
   kills: optionalStat, deaths: optionalStat, assists: optionalStat, goldEarned: optionalStat,
   totalMinionsKilled: optionalStat, neutralMinionsKilled: optionalStat, visionScore: optionalStat,

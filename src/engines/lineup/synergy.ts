@@ -1,3 +1,4 @@
+import {matchWindow} from "@/config/match-window";
 import type { Role } from "@/config/player-analytics";
 import { minimumRoleGames, pairRules, pairShrinkage } from "@/config/lineup";
 import { average, round } from "@/engines/player/math";
@@ -5,6 +6,7 @@ import type { Member, Pair } from "./types";
 
 export type SharedGame = {
   id: string;
+  at?:string;
   winner: "BLUE" | "RED" | null;
   slots: { slot: number; id: string | null; role: Role | null; side: "BLUE" | "RED" }[];
   credits: { kind: "kills" | "objectives"; killer: number; assists: number[] }[];
@@ -49,7 +51,9 @@ export function pairScore(
   const ids = new Set<string>();
   let wins = 0,
     results = 0;
-  for (const g of games) {
+  const ordered=[...games].sort((a,b)=>(b.at??"").localeCompare(a.at??"")||a.id.localeCompare(b.id));
+  for (const g of ordered) {
+    if(ids.size===matchWindow)break;
     if (ids.has(g.id)) continue;
     const x = g.slots.find((s) => s.id === a.id && s.role === ar),
       y = g.slots.find((s) => s.id === b.id && s.role === br);

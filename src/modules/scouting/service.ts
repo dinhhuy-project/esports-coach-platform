@@ -1,3 +1,4 @@
+import {boundedMatchWindow,matchWindow} from "@/config/match-window";
 import "server-only";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { rules, scoutingVersion } from "@/config/scouting";
@@ -8,6 +9,7 @@ import type { Filters } from "@/engines/player/types";
 import { statsSchema } from "@/integrations/riot/contracts";
 import { checkpointSchema } from "@/modules/sync/checkpoint";
 import { loadGames } from "@/modules/analytics/service";
+import { tournamentContext } from "@/modules/tournaments/contracts";
 const missing = () =>
   new ApiError(404, "NOT_FOUND", "Không tìm thấy đối thủ, báo cáo hoặc hồ sơ chuẩn bị tương ứng.");
 
@@ -17,6 +19,7 @@ async function teamGames(
   opponentId: string,
   f: Filters,
   asOf: Date,
+  playerIds?: string[],
 ) {
   // A side qualifies only with five distinct known current members. Exclude intra-roster matches.
   const rows = await tx.$queryRaw<
@@ -37,6 +40,7 @@ async function teamGames(
         (a.id=p.player_id OR (p.player_id IS NULL AND a.puuid=p.external_puuid))
       JOIN team_rosters r ON r.player_id=a.id AND r.owner_id=a.owner_id
       WHERE m.owner_id=${ownerId}::uuid AND r.team_id=${opponentId}::uuid AND r.active_to IS NULL
+        ${playerIds ? Prisma.sql`AND a.id=ANY(${playerIds}::uuid[])` : Prisma.empty}
         AND m.source=${f.source}::"MatchSource" AND m.queue_id=440 AND m.duration_seconds>=300
         AND m.played_at+m.duration_seconds*interval '1 second'<=${asOf}
         ${f.patch ? Prisma.sql`AND m.patch=${f.patch}` : Prisma.empty}
@@ -86,15 +90,20 @@ async function verifiedRiotId(
 
 export class ScoutingService {
   constructor(private db: PrismaClient) {}
-  generate(ownerId: string, opponentId: string, filters: Filters) {
+  generate(ownerId: string, opponentId: string, filters: Filters, preparationId?: string) {
+    filters={...filters,limit:boundedMatchWindow(filters.limit)};
     return this.db.$transaction(
       async (tx) => {
+        const prep = preparationId ? await tx.matchupPreparation.findFirst({where:{id:preparationId,ownerId,opponentId},select:{tournamentContext:true,teamId:true}}) : null;
+        if (preparationId && !prep) throw missing();
+        const selected = prep?.tournamentContext ? tournamentContext.parse(prep.tournamentContext).away.roster.map((r)=>r.playerId) : undefined;
         const opponent = await tx.team.findFirst({
-          where: { id: opponentId, ownerId, kind: "OPPONENT" },
+          where: { id: opponentId, OR: [{ ownerId, kind: "OPPONENT" }, { kind: "HOME" }, { registrations: { some: {} } }] },
           select: {
             name: true,
+            ownerId: true,
             rosters: {
-              where: { activeTo: null },
+              where: { activeTo: null, ...(selected ? {playerId:{in:selected}} : {}) },
               orderBy: [{ activeFrom: "asc" }, { id: "asc" }],
               select: {
                 primaryRole: true,
@@ -104,11 +113,13 @@ export class ScoutingService {
           },
         });
         if (!opponent) throw missing();
+        if (selected && opponent.rosters.length !== 6)
+          throw new ApiError(409,"REGISTRATION_CHANGED","Roster đối thủ đã thay đổi so với đăng ký. Kiểm tra lại danh sách dự giải.");
         const asOf = new Date(),
           players = [];
         for (const { player, primaryRole } of opponent.rosters) {
-          const riotId = filters.source === "RIOT" ? await verifiedRiotId(tx, ownerId, player) : player.gameName + "#" + player.tagLine;
-          const games = await loadGames(tx, ownerId, player.id, filters, asOf);
+          const riotId = filters.source === "RIOT" ? await verifiedRiotId(tx, opponent.ownerId, player) : player.gameName + "#" + player.tagLine;
+          const games = await loadGames(tx, opponent.ownerId, player.id, filters, asOf);
           players.push({
             id: player.id,
             name: player.displayName,
@@ -128,10 +139,10 @@ export class ScoutingService {
           individualQueue: 420,
           teamQueue: 440,
           players,
-          team: teamResults(await teamGames(tx, ownerId, opponentId, filters, asOf), asOf.toISOString()),
+          team: teamResults(await teamGames(tx, opponent.ownerId, opponentId, filters, asOf, selected), asOf.toISOString()),
         });
         const report = await tx.scoutingReport.create({
-          data: { ownerId, opponentId, computedAt: asOf, evidence },
+          data: { ownerId, opponentId, computedAt: asOf, evidence, preparedForTeamId:prep?.teamId },
           select: { id: true },
         });
         return { id: report.id, evidence };
@@ -163,6 +174,15 @@ export class ScoutingService {
         if (current.scoutingId === reportId) return { preparationId, reportId };
         if (current.scoutingId) throw new ApiError(409, "SCOUTING_CONFIRMED", "Hồ sơ đã chốt một báo cáo khác.");
         throw new ApiError(409, "SCOUTING_REFRESH_REQUIRED", "Hãy tạo lại báo cáo để xác minh Riot ID trước khi chốt.");
+      }
+      const target = await tx.matchupPreparation.findFirst({where,select:{tournamentContext:true,scoutingId:true}});
+      if(!target)throw missing();
+      if(target.scoutingId===reportId)return {preparationId,reportId};
+      if(evidence.filters.limit>matchWindow)throw new ApiError(409,"WINDOW_CHANGED","Tạo lại báo cáo theo tối đa 20 trận trước khi chốt.");
+      if(target.tournamentContext){
+        const players=tournamentContext.parse(target.tournamentContext).away.roster;
+        if(evidence.players.length!==6 || players.some((p)=>!evidence.players.some((r)=>r.id===p.playerId)))
+          throw new ApiError(409,"SCOUTING_REGISTRATION","Tạo báo cáo từ hồ sơ chuẩn bị để dùng đúng sáu tuyển thủ đăng ký của đối thủ.");
       }
       const attached = await tx.matchupPreparation.updateMany({
         where: { ...where, scoutingId: null },

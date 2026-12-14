@@ -1,3 +1,4 @@
+import { resourceOwner } from "@/modules/auth/authorization";
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -12,11 +13,11 @@ export const pageCoach = cache(async () => {
   return coach;
 });
 
-export async function ownedPage<T>(id: string, read: (ownerId: string, id: string) => Promise<T>) {
+export async function ownedPage<T>(id: string, read: (ownerId: string, id: string) => Promise<T>, kind: Parameters<typeof resourceOwner>[1] = "preparation") {
   const coach = await pageCoach();
   if (!z.uuid().safeParse(id).success) notFound();
   try {
-    return await read(coach.id, id);
+    return await read(await resourceOwner(coach, kind, id, "read"), id);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;

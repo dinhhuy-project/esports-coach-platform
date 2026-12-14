@@ -8,7 +8,7 @@ export default async function ManagementLayout({ children }: { children: ReactNo
   const coach = await pageCoach();
   return (
     <div className="squad">
-      <Sidebar email={coach.email} isDemo={coach.isDemo} />
+      <Sidebar email={coach.email} isDemo={coach.isDemo} role={coach.role} />
       <main>{children}</main>
     </div>
   );

@@ -55,6 +55,7 @@ export function decode(row: Stored, invalidated: Awaited<ReturnType<typeof chang
     optionId: row.optionId,
     ruleset: row.ruleset,
     series,
+    gameNumber: row.gameNumber,
     ownSide: row.ownSide,
     revision: row.revision,
     tacticalRevision: row.tacticalRevision,

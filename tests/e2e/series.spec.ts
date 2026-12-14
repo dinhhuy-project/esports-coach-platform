@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -26,20 +27,22 @@ test("registers actual picks, explains locks on both sides and preserves invalid
       401,
     );
     await post("/api/v1/auth/login", { email, password });
-    const prep = (await (await post("/api/v1/preparations", { teamId: home.teamId })).json()).id;
+    const prep = (await (await post("/api/v1/preparations", await fixtureTournament(db,home.coachId,home.teamId,null,{draftMode:"FEARLESS",bestOf:3}))).json()).id;
     const api = "/api/v1/preparations/" + prep;
     await post(api + "/lineups", { source: "DEMO", expectedRevision: 0 });
     const option = (await (await page.request.get(api)).json()).options[0];
     await post("/api/v1/lineups/" + option.id + "/confirm", { expectedRevision: 1 });
     await page.goto("/coach/preparations/" + prep + "/drafts");
-    await page.getByRole("button", { name: "Tạo series Fearless" }).click();
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Tạo series Fearless"}).click();
+    await page.getByRole("dialog",{name:"Tạo series Fearless",exact:true}).getByRole("button", { name: "Tạo series Fearless", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Series Fearless · BO3" })).toBeVisible();
     const url = page.url().split("?")[0],
       sid = url.split("/").at(-1)!;
     const data: SeriesView = await (await page.request.get("/api/v1/series/" + sid)).json();
     const ids = data.catalog.map((c) => String(c.id));
     await page.getByRole("link", { name: "Ván 2", exact: true }).click();
-    await page.getByRole("button", { name: "Mở draft ván 2" }).click();
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Mở draft ván 2"}).click();
+    await page.getByRole("dialog",{name:"Tạo draft ván 2",exact:true}).getByRole("button", { name: "Mở draft ván 2", exact: true }).click();
     await expect(page).toHaveURL(/\/drafts\?draft=[\da-f-]+$/);
     await expect(page.getByText(/Chỉ mô phỏng · thiếu lượt chọn thực tế ván 1/)).toBeVisible();
     const simulated = page.url();
@@ -57,7 +60,8 @@ test("registers actual picks, explains locks on both sides and preserves invalid
     await expect(page.getByText(/Draft đã mất hiệu lực/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Nhân bản" })).toBeDisabled();
     await page.getByRole("link", { name: "Series BO3 · Ván 2" }).click();
-    await page.getByRole("button", { name: "Mở draft ván 2" }).click();
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Mở draft ván 2"}).click();
+    await page.getByRole("dialog",{name:"Tạo draft ván 2",exact:true}).getByRole("button", { name: "Mở draft ván 2", exact: true }).click();
     await expect(page).toHaveURL(/\/drafts\?draft=[\da-f-]+$/);
     await expect(page.getByText("Khóa Fearless · 10 tướng")).toBeVisible();
     const game2 = page.url();

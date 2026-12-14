@@ -124,7 +124,7 @@ Tất cả đường dẫn dùng tiền tố `/api/v1`, cookie phiên và quy t�
 
 | Endpoint | Hợp đồng |
 |---|---|
-| POST `/sync/jobs` | Nhận `{playerId,count?}`, mặc định 50, giới hạn giao diện/API 30–50. HTTP 200 trả `{job}`. Nếu cầu thủ đã có job PENDING/RUNNING/PAUSED, trả lại job đang hoạt động. |
+| POST `/sync/jobs` | Nhận `{playerId,queueId?,count?}`, mặc định 20, API nhận 1–20; UI gửi cố định20, không có dropdown. HTTP 200 trả `{job}`. Nếu cầu thủ đã có job PENDING/RUNNING/PAUSED, trả lại job đang hoạt động. |
 | GET `/sync/jobs/:id` | Trả trạng thái, queueId, số yêu cầu, tổng ID thực nhận, số đã xử lý/lưu/bỏ qua, số thiếu chi tiết/timeline, phiên bản catalog, mã lỗi, số lần lỗi liên tiếp, mốc UTC retry/lease/cập nhật. `total=null` khi chưa lấy danh sách. |
 | POST `/sync/jobs/:id/run`, POST `/sync/jobs/:id/retry` | Body `{}`. Nhận quyền chạy một lô tối đa hai trận. Retry cho phép chạy lại job FAILED sau khi xử lý nguyên nhân. Tranh chấp lease hoặc gọi trước hạn trả 409. Kết quả xử lý nằm trong `job.status` của phản hồi 200. |
 | GET `/players/:id/matches?page=1` | Danh sách nguồn RIOT, queue 420 hoặc 440 của cầu thủ (query `queueId`, mặc định 420) theo giờ chơi giảm dần, 10 bản ghi mỗi trang và `hasMore`. Có ID trận, patch, thời lượng giây, side, vai trò quan sát được, tướng và trạng thái timeline. Slot chưa gắn với cầu thủ được tra bằng PUUID trong cùng HLV, kể cả khi nhập trận trước khi tạo hồ sơ. |
@@ -144,7 +144,7 @@ Hồ sơ cầu thủ có đường dẫn `/coach/players/:id/analytics`. Cả ba
 | Phương thức | Đầu vào | Kết quả |
 |---|---|---|
 | GET | Query `queueId` (420 mặc định hoặc 440), `source` (mặc định RIOT), `role` tùy chọn, `page` từ 1 | `{profiles,overview}`. Overview tổng hợp năm vai trò của cùng nguồn/hàng chờ trước khi phân trang. Danh sách profiles rỗng nếu chưa tính. Mỗi vai trò có phiên bản, mốc UTC, khoảng thời gian mẫu, bộ lọc, sample/valid/effectiveSample, coverage/confidence, performance, consistency, components, phases, radar, pool. Lịch sử của từng vai trò có tối đa 5 trận mỗi trang, kèm `page` và `pages`. |
-| POST | `{source?,queueId?,limit?,patch?}`. Nguồn RIOT hoặc DEMO, giới hạn 30–50, patch dạng major.minor hoặc null | Tính và ghi cả năm vai trò trong cùng transaction. Trả `{computedAt,samples:[{role,sample}]}`. Đọc lại bằng GET. |
+| POST | `{source?,queueId?,limit?,patch?}`. Nguồn RIOT hoặc DEMO, mặc định/tối đa 20, nhận 1–20, patch dạng major.minor hoặc null | Tính và ghi cả năm vai trò trong cùng transaction. Trả `{computedAt,samples:[{role,sample}]}`. Đọc lại bằng GET. |
 | PATCH | `{source?,queueId?,role,championId,category,reason}`. Category là Signature, Comfort, Experimental hoặc null | Trả `{decision}` với nhãn, lý do, ID HLV và giờ UTC. Chỉ nhận tướng thuộc bể tướng hiện hành của nguồn và vai trò. Giá trị null khôi phục nhãn tự động và ghi lý do. |
 
 Dấu vết từng trận gồm ID ngoài, patch, thời điểm, kết quả, thời lượng, tướng, vai trò của hồ sơ, trọng số gần đây, điểm thành phần/giai đoạn và giá trị thô, ngưỡng, trọng số của từng chỉ số. Với thành phần đủ độ phủ, engine chuẩn hóa lại trọng số các giá trị hiện có. Độ phủ chung đếm phần trọng số đầu vào có dữ liệu. Performance cần đủ trọng số thành phần tính được và thành phần cốt lõi của vai trò. Kết quả riêng tư được kiểm tra bằng Zod khi ghi và đọc JSONB.
@@ -171,7 +171,7 @@ S (phối hợp) lấy trung bình có trọng số mười cặp trong chính p
 
 | API dưới `/api/v1` | Hành vi |
 |---|---|
-| POST `/opponents/:id/scout` | Nhận `{source?, patch?, limit?}`. Mặc định RIOT, mọi patch, 50 trận. Limit từ 30 đến 50. Trả 201 cùng `{id,evidence}` cho một phiên bản mới. Chỉ nhận đội OPPONENT của HLV. Với RIOT, `players[].riotId` trả `null` khi chưa có xác minh cho tên hiện tại. Xung đột tài khoản đã phát hiện trả 409 `IDENTITY_CHANGED`. |
+| POST `/opponents/:id/scout` | Nhận `{source?, patch?, limit?}`. Mặc định RIOT, mọi patch, tối đa 20 trận. Limit từ 1 đến 20. Trả 201 cùng `{id,evidence}` cho một phiên bản mới. Chỉ nhận đội OPPONENT của HLV. Với RIOT, `players[].riotId` trả `null` khi chưa có xác minh cho tên hiện tại. Xung đột tài khoản đã phát hiện trả 409 `IDENTITY_CHANGED`. |
 | GET `/opponents/:id/scout?report=<uuid>` | Đọc đúng phiên bản thuộc đối thủ và HLV. Trả 404 khi ID lồng không khớp. |
 | POST `/preparations/:id/scouting` | Nhận `{reportId}`. FK kiểm tra đồng thời báo cáo, đối thủ và owner. Chốt cùng báo cáo là idempotent. Báo cáo khác sau khi đã chốt trả 409. Lần chốt đầu của báo cáo RIOT `scouting-1.0.0` có bằng chứng trận trả 409 `SCOUTING_REFRESH_REQUIRED`. GET hồ sơ chuẩn bị M05 trả thêm `scoutingId`. |
 | POST `/sync/jobs` | Chấp nhận thêm `queueId` bằng 420 hoặc 440, mặc định 420. HLV có thể chọn một trong hai hàng chờ cho mọi cầu thủ của mình. Queue được lưu trong checkpoint và kiểm tra lại khi nhập chi tiết từng trận. Một job còn hoạt động ở queue khác trả 409. |
@@ -244,3 +244,68 @@ POST /api/v1/players và POST /api/v1/teams/:id/roster khi gửi player mới d�
 ### Giới hạn chỉnh sửa hồ sơ cầu thủ
 
 PATCH /api/v1/players/:id chỉ nhận {displayName} (trim, dài 1–80, không rỗng) và từ chối mọi trường khác với HTTP 422 INVALID_INPUT. Form chỉnh sửa disable gameName/tagLine/platform/puuid và chỉ gửi displayName. updatePlayer áp dụng cùng schema ở application boundary, cập nhật nguyên tử theo owner/id. Thông tin Riot đã xác minh không thể đổi qua endpoint này; quy tắc này thay thế hợp đồng PATCH rộng trong M02 ở trên.
+
+## Hợp đồng vận hành M11
+
+compose.release.yaml tạo project riêng: app → service/repository → PostgreSQL, worker dùng cùng SyncService và databaseRateGate. Chỉ app bind 127.0.0.1:4180. Migrate one-shot phải thành công trước app/worker; DB PostgreSQL 16 không publish port, role ứng dụng không superuser/createdb/createrole.
+
+Scheduler src/modules/sync/worker.ts chọn PENDING, PAUSED đến retryAt, RUNNING hết lease; SyncService tiếp tục chịu trách nhiệm claim nguyên tử, khóa theo cầu thủ và fencing. Không tự chạy FAILED. Chỉ batch kết thúc COMPLETED/PARTIAL mới thử refresh analytics theo owner/player/queue/limit. Analytics lỗi được báo riêng, không sửa trạng thái job thành thành công giả. Chưa có retry queue riêng cho analytics.
+
+Không thêm HTTP endpoint cho worker/seed. seed-release là CLI trusted, dữ liệu có source DEMO; không bypass xác minh Riot qua API. Worker idle nếu không có key. SIGTERM ngừng sau batch, heartbeat/DB probe hỗ trợ healthcheck, lease cho phép phục hồi sau crash. Web thêm nosniff, DENY framing, same-origin referrer và permissions policy.
+
+Backup custom-format bằng stream nhị phân; restore chỉ sang esports_restore của service recovery tmpfs, từ chối đích có bảng. So toàn bộ row JSON theo hash từng bảng, gồm snapshot/revision. Runbook, giới hạn HTTPS và bảo vệ bí mật ở [RELEASE.md](RELEASE.md); kịch bản trình diễn ở [DEFENSE.md](DEFENSE.md).
+
+## R01 — Actors and tournaments (13-12-2026)
+
+This section supersedes earlier owner-only directory, six-player management cap and standalone preparation contracts. User instruction: plans/TOURNAMENTS.md.
+
+- users.role: ADMIN/USER (existing users default USER), disabled flag. currentCoach reads current role/disabled state on each request. Account management is Admin-only: create, role change, disable/enable, password reset. Privilege/password/disable updates revoke sessions. A shared transaction advisory lock protects the final active Admin under concurrent changes. No hard delete of accounts with historical data. Operator bootstrap creates a new first Admin with explicit credentials; it never silently promotes an existing USER.
+- Teams retain one HOME per owner and unlimited managed membership slots within the existing smallint representation. HOME role/history/unique-active-membership constraints remain. New tournament_entries store exactly six current memberships, roles and rank evidence as validated JSON. Database guards verify six unique players, membership ownership/roles, current rule revision and immutable registration identity.
+- tournaments: name, revision, typed rules JSON (bestOf, draftMode, rankMode, queueId, inclusive min/max rank). Admin alone creates/edits. Rule changes increment revision; entries must re-register for new preparations. Admin can also register a managed external OPPONENT; USER registers only their own HOME.
+- matchup_preparations adds tournament_id, registration_id, opponent_registration_id and immutable tournament_context. Composite FKs enforce both entries belong to that tournament and the selected teams. DB triggers verify copied roster/rule/revision evidence on insertion. Historical rows retain null tournament context and are read-only through the application; do not manufacture a tournament for old data.
+- The home FK remains owner-scoped. Opponent references may point to another owner's public HOME or a registered external OPPONENT. Scouting reports/preparations/drafts remain private to the creator (Admin can access them). Scouting queries player/history evidence using the opponent team's actual owner and, for preparations, limits evidence to the registered opponent six. Attaching a report checks the roster IDs.
+- resource-session is opt-in on resource routes, resolves authenticated actor to effective resource owner, and distinguishes read/sync from write. Shared read/sync never authorizes editing another team's name, membership, identity, classification, or private plans. Nested IDs still use existing service/FK validation. Foreign private resources and missing IDs return the same 404 shape.
+- New HTTP: GET/POST /api/v1/accounts; PATCH /api/v1/accounts/:id (Admin); GET/POST /api/v1/tournaments and GET/PATCH /:id (writes Admin); PUT /api/v1/tournaments/:id/registration (own HOME or Admin); preparation POST requires tournamentId in addition to teamId/opponentId. Admin may supply ownerId when creating a team for an active account. HLV cannot supply ownerId. Auth session now exposes role and disabled=false for the current account.
+- Draft creation can specify gameNumber for Standard within the snapshotted BO. Fearless creation requires a matching series. HLV cannot override BO/draftMode from request JSON. Draft/lineup/rule snapshots remain authoritative on the server.
+- Migrations 20261213000000/001000/002000 are forward changes; preserve existing data. Rollback requires an application compatibility review; no automatic down/reset or privilege promotion.
+
+## R02 — Assignment and immutable storage owner
+teams.coach_id is the current one-to-one USER coach assignment; owner_id is the historical data workspace used by existing composite FKs. Admin may create multiple HOME records with coach_id null. A HOME created by USER defaults to that USER, uniqueness prevents another assigned HOME. Existing HOME records are backfilled; all IDs and existing evidence stay unchanged.
+PUT /api/v1/accounts/:id/team accepts strict {teamId:uuid|null, expectedTeamId:uuid|null}. Admin authority is rechecked in the transaction under the same advisory lock as privilege changes. An already assigned target returns409; changing current assignment checks expectedTeamId. A target USER must be active; unassignment can release disabled or historical Admin assignments.
+Resource authorization maps actor to storage owner only after verifying the team's current coach. Private preparation, draft, lineup and series resolve the home coach; public read/sync sharing is unchanged. Scouting created for a preparation stores prepared_for_team_id and is readable by that current coach even before attach. List queries for preparations and registrations use coach_id, not storage owner. Roster nested player IDs require separate write authority.
+No owner migration or copying match/profile data on reassignment; snapshots remain immutable. A newly assigned coach adds new verified players through that team's roster form; another account's private unassigned pool is never exposed through assignment.
+
+Đồng bộ UI tự tính phân tích theo job.requestedCount khi COMPLETED/PARTIAL, không lấy lựa chọn cũ từ state. Job mới20; job cũ resume giữ giới hạn gốc. Không xóa lịch sử hoặc đổi ngưỡng confidence khi giảm cửa sổ đồng bộ.
+
+### Cửa sổ trận chung · D113
+Config src/config/match-window.ts quy định tối đa20 cho mọi phép tính mới, SQL loaders và Riot match IDs. Cache tuyển thủ cũ limit>20 được tính lại từ raw matches tại cutoff asOf cũ khi đọc hoặc dùng cho lineup mới; không cắt các aggregate có sẵn, không sửa snapshot đã xác nhận. Parser báo cáo/lineup lịch sử vẫn đọc limit50. Phương án lineup chưa xác nhận hoặc báo cáo chưa gắn có limit>20 phải sinh lại trước khi xác nhận/gắn (409 WINDOW_CHANGED); thao tác lặp trên bản đã xác nhận giữ nguyên snapshot. Job cũ requestedCount>20 chuyển FAILED/WINDOW_CHANGED và thu hồi lease khi chạy/tạo mới; checkpoint và dữ liệu đã nhập được giữ, tạo job20 mới để tiếp tục. DB migration20261213004000 chỉ đổi requested_count default20, không rewrite lịch sử.
+
+Card tiến độ đồng bộ trên hồ sơ cầu thủ đọc lần gần nhất theo ownerId + playerId + queueId đang chọn; tab chưa có job có trạng thái trống riêng, không lấy job của hàng chờ kia. Checkpoint lịch sử thiếu queueId thuộc420. Quy tắc một job active trên mỗi cầu thủ và mọi lease/retry không thay đổi (D117).
+
+## Flex group synergy · D122
+GET /api/v1/teams/:id/synergy/flex nhận source RIOT/DEMO, patch tùy chọn và preparationId UUID tùy chọn; unknown fields bị từ chối422. Cần login/team read theo policy hiện tại. Nếu có preparationId, route kiểm tra lại quyền private preparation bằng actor gốc trước khi resolve team owner, service kiểm tra owner/team khớp. Không nhận playerIds hoặc queue tùy ý.
+
+FlexSynergyService chạy RepeatableRead, tạo context riêng version flex-synergy-1.0.0, queue440/limit20, asOfUTC. Dùng đúng sáu người của đăng ký nếu có prep; standalone quản lý>6 yêu cầu mở prep có đăng ký. Membership/role đã thay đổi trả409 REGISTRATION_CHANGED. Legacy prep không có giải trả409 LEGACY_PREPARATION; page chuyển các lỗi trạng thái dự kiến thành hướng dẫn,404 vẫn không lộ resource.
+
+Loader lấy raw profiles440 và giao cửa sổ20 của mỗi người, bounded shared games, participant slots/roles/sides và usable event credits. Không gửi PUUID/Riot secrets hoặc private plans khác. Chỉ serialize tối đa6 thành viên/120 shared-game records. Pure flexGroup/flexGroups tạo báo cáo theo vai trò từ context, không DB/network/implicit clock. Điểm/coverage/confidence/raw counters/matchIDs có thể đọc trong chi tiết UI. Tab chỉ load nhánh tương ứng, filter/source/patch/prep giữ qua links.
+
+Không ghi cache player_synergies vì khóa hiện tại chưa có queue; không đổi schema/migrate hoặc savePairs420. Không đọc cache Solo để thay cho thiếu Flex, không sửa lineup/scouting/draft/tactical snapshot. Solo generator vẫn lấy queue420; kết quả Flex là phân tích tham khảo riêng.
+
+Flex member identity (D124): optional object gameName/tagLine/profileIconId nullable/summonerLevel nullable, mapped from owner-scoped players restricted to the validated roster. Missing/invalid stored account snapshot yields null icon/level. No Riot calls, PUUID or raw mastery payload added. Identity is display metadata; it does not change role eligibility or scores.
+
+
+### Create-player Riot ID input · D125
+POST /api/v1/players accepts {displayName,riotId:"name#tag",platform,puuid?}; POST /api/v1/teams/:id/roster accepts the same object nested in player, with existing role fields, or existing playerId. playerCreateInput/memberCreateInput strictly validate one separator, trimmed nonempty components and existing64/32 bounds, then transform to gameName/tagLine for verified application services. Separate fields remain accepted for existing callers; mixed identity forms and client snapshots are rejected422. Response/DB keep separate gameName/tagLine, PATCH remains displayName only. Account/platform verification and snapshot atomicity unchanged.
+
+
+### Sync auto-resume · D126
+SyncService persists PAUSED/retryAt with >=10s and upstream delay for known transient faults; RATE_WAIT/RIOT_429 pace without incrementing attempts, other transient faults remain bounded at4. Browser continuation is client-safe orchestration over create/run/read (manual retry only when explicitly requested), never sleeps inside an HTTP request. Active waits keep UI busy and are abortable on unmount/queue switch. Read reconciles uncertain writes and worker leases before dispatching another batch; existing backend claims/fencing/owner guards remain authoritative. Terminal data/credential faults stay visible. Analytics refresh retries independently after imported matches complete, without rerunning imports. No DB migration or rewrite of historical checkpoints.
+
+Flex direct report D127 supersedes runtime subgroup/style assumptions above: shared loader provides parsed stats and championId per slot, explicit valid timeline availability; Flex service leaves individual profiles empty and does not calculate estimates. Pure sharedMatchReport evaluates one complete selected set2–5, read-only. Context additions are optional for old fixtures; absent stats/timeline remain missing. Flex history accepts unknown actual roles (exact-role filter optional), Solo loading unchanged. Context version remains compatible; report algorithm version flex-shared-1.0.0/A04-G. Owner/actor/private registration guards unchanged.
+
+
+### Flex primary confirmation · D128
+POST /api/v1/preparations/:id/lineups/flex/confirm: strict {expectedRevision,source,patch,asOf,assignments:[{id,role}] exactly5,exactRoles?,evidenceDigest:SHA256,coachNote?}. Authorized preparation owner/assigned coach/Admin only; same team-before-preparation lock order and RepeatableRead transaction. Flex reader can run within the transaction. Recompute exact reviewed report and digest; enforce six registered members, five unique eligible roles/IDs and remaining bench. Save option/six members/context+confirmation atomically. Zero observed games requires coach reason. No migration or queue-less pair cache writes.
+Compatible context/confirmation schemas read queue420 legacy and queue440 new; confirmation cross-validates basis, selected members and report. New snapshots preserve display identity, direct report and fresh440 role profiles; option scores remain unavailable, not filled with Solo scores. Series now parses full validated confirmation instead of calling pick on a refined Zod object. Tactics carry queue/Flex evidence/coach note, then drafts/final use the identical confirmed IDs. UI defaults Flex, displays frozen confirmation even after roster/data changes, and marks Solo comparison as secondary.
+
+Compatibility detail: legacy420 confirmed preparations with no explicit matrix parameter reopen their historical Solo view. New/unconfirmed preparation defaults Flex. Shared scouting/tactics navigation is present on Flex too. Option validation accepts either ten pair keys for Solo or zero keys/all-null aggregate ratings for FLEX_COACH; missing Flex evidence confidence is INSUFFICIENT. Backend text rejects NUL in coach reasons.

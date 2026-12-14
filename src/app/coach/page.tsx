@@ -1,12 +1,14 @@
 import "./coach.css";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { cookieName, currentCoach } from "@/modules/auth/session";
 import { homeTeam } from "@/modules/teams/ownership";
 import { SessionForm } from "./session-form";
 
 export default async function CoachPage() {
   const coach = await currentCoach((await cookies()).get(cookieName)?.value);
+  if (coach?.role === "ADMIN") redirect("/coach/accounts");
   const team = coach && await homeTeam(coach.id);
   return (
     <main className="coach-welcome">

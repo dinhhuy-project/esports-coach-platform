@@ -1,10 +1,11 @@
+import {matchWindow,boundedMatchWindow} from "@/config/match-window";
 import { z } from "zod";
 import { phases, roles } from "@/config/player-analytics";
 import { calculateProfiles } from "@/engines/player/profile";
 import { laneDifferentials } from "@/engines/player/timeline";
 import { ratio, recencyWeight, round, sampleConfidence, sum } from "@/engines/player/math";
 import { profileSchema, type Game, type Filters } from "@/engines/player/types";
-import { analyzeInput } from "@/modules/analytics/contracts";
+import { storedAnalyzeInput } from "@/modules/analytics/contracts";
 
 import { rules, scoutingVersion } from "@/config/scouting";
 const number = z.number().finite().nullable();
@@ -64,7 +65,7 @@ export const reportSchema = z.object({
     oneTrick: z.object({ games: count, pickRate: z.number(), peerGames: count, gap: z.number() }),
   }),
   asOf: z.iso.datetime(),
-  filters: analyzeInput,
+  filters: storedAnalyzeInput,
   opponentId: z.uuid(),
   name: z.string(),
   individualQueue: z.literal(420),
@@ -93,6 +94,7 @@ function fraction(matches: boolean[]) {
   return { count, total: matches.length, rate: ratio(count, matches.length) };
 }
 export function teamResults(games: TeamGame[], asOf: string) {
+  games=[...games].sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id)).slice(0,matchWindow);
   const results = fraction(games.flatMap((g) => (g.win === null ? [] : [g.win])));
   const cutoff = Date.parse(asOf);
   const recency = games.reduce((total, g) => total + (g.win === null ? 0 : recencyWeight(g.at, cutoff)), 0);
@@ -138,6 +140,7 @@ function median(values: number[]) {
   return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
 }
 export function scoutPlayer(games: Game[], filters: Filters, asOf: string) {
+  filters={...filters,limit:boundedMatchWindow(filters.limit)};
   const byId = new Map(
     games
       .filter(

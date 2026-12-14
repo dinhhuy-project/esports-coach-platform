@@ -46,9 +46,13 @@ export function Layers({ view, expanded = false }: { view: TacticalView; expande
       <section className="panel stack">
         <h2>Lớp 1 · Đội hình nhà</h2>
         <p>
-          {h.source} · Solo/Duo · Patch {h.patch ?? "tất cả"} · Tối đa {h.limit} trận · {h.lineupVersion} ·{" "}
+          {h.source} · {h.queue===440?"Linh hoạt":"Solo/Duo"} · Patch {h.patch ?? "tất cả"} · Tối đa {h.limit} trận · {h.lineupVersion} ·{" "}
           {formatDateTime(h.asOf)}
         </p>
+        {h.flexEvidence&&<div className="item"><strong>Cơ sở chốt đội hình · Flex</strong>
+         <p>{h.flexEvidence.games} trận chung của cả5 người · {h.flexEvidence.wins} thắng / {h.flexEvidence.losses} thua</p>
+         {h.coachNote&&<p>Quyết định HLV · {h.coachNote}</p>}
+        </div>}
         <p>Điểm mạnh · {h.strengths.join(" · ") || "Chưa có chỉ số đạt ngưỡng."}</p>
         <p>Điểm yếu · {h.weaknesses.join(" · ") || "Chưa có chỉ số đạt ngưỡng."}</p>
         <h3>
@@ -108,7 +112,7 @@ export function Layers({ view, expanded = false }: { view: TacticalView; expande
             </details>
           );
         })}
-        <details open={expanded || undefined}>
+        {h.pairs.length>0&&<details open={expanded || undefined}>
           <summary>Bằng chứng phối hợp của mười cặp</summary>
           {h.pairs.map((pair) => (
             <p key={pair.a + pair.b}>
@@ -116,11 +120,12 @@ export function Layers({ view, expanded = false }: { view: TacticalView; expande
               {pair.observed ?? "chưa đủ dữ liệu"}
             </p>
           ))}
-        </details>
+        </details>}
       </section>
       <section className="panel stack">
         <h2>Lớp 2 · Đối thủ</h2>
         <p>{sourceStatus[p.scoutingUse]}</p>
+        {h.queue===440&&enemy&&<p className="muted">Đội nhà dùng dữ liệu Flex. Khuynh hướng cá nhân đối thủ từ Solo/Duo được trình bày riêng; không coi đó là bằng chứng phối hợp cả đội.</p>}
         {enemy && (
           <>
             <p>

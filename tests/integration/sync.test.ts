@@ -64,8 +64,8 @@ it("resumes after a transient failure from the committed match and honors Retry-
   const job = await service.create(ownerId, one.id, 3);
   const before = Date.now();
   const paused = await service.run(ownerId, job.id);
-  expect(paused).toMatchObject({ status: "PAUSED", processed: 1, stored: 1, errorCode: "RIOT_429" });
-  expect(Date.parse(paused.retryAt!)).toBeGreaterThanOrEqual(before + 7000);
+  expect(paused).toMatchObject({ status: "PAUSED", processed: 1, stored: 1, errorCode: "RIOT_429",attempts:0 });
+  expect(Date.parse(paused.retryAt!)).toBeGreaterThanOrEqual(before + 10000);
   await expect(service.run(ownerId, job.id, true)).rejects.toMatchObject({ status: 409 });
   await db.syncJob.update({ where: { id: job.id }, data: { retryAt: new Date(0) } });
   expect(await new SyncService(db, source).run(ownerId, job.id)).toMatchObject({ status: "COMPLETED", stored: 3 });
@@ -146,4 +146,78 @@ it("distinguishes a missing match from an excluded remake and keeps the rest of 
   const job = await service.create(ownerId, one.id, 3);
   expect(await service.run(ownerId, job.id)).toMatchObject({ status: "PENDING", missingDetails: 1, skipped: 1 });
   expect(await service.run(ownerId, job.id)).toMatchObject({ status: "PARTIAL", processed: 3, stored: 1 });
+});
+
+it("imports at most twenty IDs and retires oversized legacy jobs without rewriting their checkpoint",async()=>{
+ const {ownerId,one}=await workspace(),source=fixtureSource();
+ const ids=Array.from({length:35},(_,i)=>"VN2_"+(81000+i));
+ const fetchIds=vi.spyOn(source,"ids").mockResolvedValue(ids);
+ const service=new SyncService(db,source),job=await service.create(ownerId,one.id,20);
+ await expect(service.create(ownerId,one.id,21)).rejects.toMatchObject({code:"INVALID_COUNT"});
+ let state=await service.run(ownerId,job.id);
+ for(let i=0;i<12&&state.status==="PENDING";i++)state=await service.run(ownerId,job.id);
+ expect(state).toMatchObject({status:"COMPLETED",total:20,processed:20,stored:20});
+ expect(fetchIds).toHaveBeenCalledWith("VN2","fixture-puuid-0",20,420);
+ expect(await db.match.count({where:{ownerId}})).toBe(20);
+ const saved=await db.syncJob.findUniqueOrThrow({where:{id:job.id}});
+ const legacy=await db.syncJob.create({data:{ownerId,playerId:one.id,requestedCount:50,checkpoint:saved.checkpoint!,status:"RUNNING",leaseToken:crypto.randomUUID(),leaseUntil:new Date()}});
+ expect(await service.run(ownerId,legacy.id)).toMatchObject({status:"FAILED",errorCode:"WINDOW_CHANGED"});
+ const stopped=await db.syncJob.findUniqueOrThrow({where:{id:legacy.id}});
+ expect(stopped.checkpoint).toEqual(legacy.checkpoint);
+ expect(stopped.leaseToken).toBeNull();
+ expect(fetchIds).toHaveBeenCalledTimes(1);
+ const old=await db.syncJob.create({data:{ownerId,playerId:one.id,requestedCount:50,checkpoint:saved.checkpoint!,status:"PAUSED"}});
+ const next=await service.create(ownerId,one.id,20);
+ expect(next).toMatchObject({requestedCount:20,status:"PENDING"});
+ expect(next.id).not.toBe(old.id);
+ expect((await db.syncJob.findUniqueOrThrow({where:{id:old.id}})).errorCode).toBe("WINDOW_CHANGED");
+ expect(await db.match.count({where:{ownerId}})).toBe(20);
+},20000);
+
+it("reads the latest job for the selected queue, including legacy Solo checkpoints, without crossing owners", async () => {
+  const {ownerId, one, two} = await workspace(), foreign = await workspace();
+  const service = new SyncService(db, fixtureSource());
+  expect(await service.latest(ownerId, one.id, 420)).toBeNull();
+  expect(await service.latest(ownerId, one.id, 440)).toBeNull();
+  const flexOnly = await service.create(ownerId, two.id, 20, 440);
+  expect(await service.latest(ownerId, two.id, 420)).toBeNull();
+  expect(await service.latest(ownerId, two.id, 440)).toMatchObject({id:flexOnly.id,queueId:440});
+  const solo = await service.create(ownerId, one.id, 20, 420);
+  const row = await db.syncJob.findUniqueOrThrow({where:{id:solo.id}});
+  const legacy = {...row.checkpoint as Record<string,unknown>};
+  delete legacy.queueId;
+  await db.syncJob.update({where:{id:solo.id},data:{status:"COMPLETED",checkpoint:legacy as typeof row.checkpoint & object}});
+  expect(await service.latest(ownerId, one.id, 440)).toBeNull();
+  const flex = await service.create(ownerId, one.id, 20, 440);
+  await db.syncJob.update({where:{id:flex.id},data:{status:"FAILED",errorCode:"RIOT_403"}});
+  expect(await service.latest(ownerId, one.id, 420)).toMatchObject({id:solo.id,queueId:420,status:"COMPLETED"});
+  expect(await service.latest(ownerId, one.id, 440)).toMatchObject({id:flex.id,queueId:440,status:"FAILED"});
+  const newerSolo = await service.create(ownerId, one.id, 20, 420);
+  expect(await service.latest(ownerId, one.id, 420)).toMatchObject({id:newerSolo.id,queueId:420});
+  expect(await service.latest(ownerId, one.id, 440)).toMatchObject({id:flex.id,queueId:440});
+  expect(await service.latest(foreign.ownerId, one.id, 420)).toBeNull();
+  expect(await service.latest(ownerId, foreign.one.id, 440)).toBeNull();
+});
+
+
+it("paces repeated429 without spending failure budget and honors a longer server deadline",async()=>{
+ const {ownerId,one}=await workspace(),source=fixtureSource();
+ vi.spyOn(source,"account").mockRejectedValue(new SyncFault("RIOT_429",30000));
+ const service=new SyncService(db,source),job=await service.create(ownerId,one.id,3);
+ for(let n=0;n<5;n++){
+  const before=Date.now(),paused=await service.run(ownerId,job.id);
+  expect(paused).toMatchObject({id:job.id,status:"PAUSED",attempts:0,processed:0});
+  expect(Date.parse(paused.retryAt!)).toBeGreaterThanOrEqual(before+30000);
+  await db.syncJob.update({where:{id:job.id},data:{retryAt:new Date(0)}});
+ }
+});
+it("retries known temporary5xx without a delay hint, waits10s and leaves credentials terminal",async()=>{
+ const {ownerId,one}=await workspace(),source=fixtureSource(),service=new SyncService(db,source);
+ vi.spyOn(source,"account").mockRejectedValueOnce(new SyncFault("RIOT_503"));
+ const job=await service.create(ownerId,one.id,1),before=Date.now();
+ const paused=await service.run(ownerId,job.id);
+ expect(paused).toMatchObject({status:"PAUSED",attempts:1});
+ expect(Date.parse(paused.retryAt!)).toBeGreaterThanOrEqual(before+10000);
+ await db.syncJob.update({where:{id:job.id},data:{retryAt:new Date(0)}});
+ expect(await service.run(ownerId,job.id)).toMatchObject({status:"COMPLETED",stored:1});
 });

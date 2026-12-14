@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { normalize, composite, consistency, effectiveSample } from "@/engines/player/math";
+import { normalize, composite, consistency, effectiveSample, sampleConfidence } from "@/engines/player/math";
 import { performanceMetrics } from "@/engines/player/performance";
 import { rankedOverview } from "@/engines/player/overview";
 import { calculateProfiles } from "@/engines/player/profile";
@@ -153,7 +153,7 @@ it("uses only credited objective events and a unique lane opponent", () => {
   expect(timelineMetrics(g, g.slots[0], "TOP").gd15).toBeNull();
 });
 
-it("uses recency in the actual aggregate and distinguishes medium and high sample bands", () => {
+it("uses recency and caps large input at twenty without inflating confidence", () => {
   const fresh = analyticsGame(), old = analyticsGame(30);
   old.slots[0].stats!.goldEarned = 0;
   const profile = top([old, fresh]);
@@ -162,7 +162,11 @@ it("uses recency in the actual aggregate and distinguishes medium and high sampl
   expect(profile.performance).toBeCloseTo((first.score! + 0.5 * second.score!) / 1.5, 3);
   const games = Array.from({length:30}, (_,i) => analyticsGame(i));
   expect(top(games.slice(0,15)).confidence).toBe("MEDIUM");
-  expect(top(games).confidence).toBe("HIGH");
+  const capped=top(games);
+  expect(capped.confidence).toBe("MEDIUM");
+  expect(capped.sample).toBe(20);
+  expect(capped.history.map(g=>g.id).sort()).toEqual(games.slice(0,20).map(g=>g.id).sort());
+  expect(sampleConfidence(30)).toBe("HIGH");
 });
 
 it("shows the available raw weight while withholding a score when the role's core is missing", () => {

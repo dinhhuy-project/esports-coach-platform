@@ -20,7 +20,7 @@ async function verified(input: Input, source: IdentitySource) {
     try { identity = await source.account(input.platform, input.gameName, input.tagLine); }
     catch (error) {
       if (error instanceof SyncFault && error.code === "RIOT_404")
-        throw new ApiError(422, "RIOT_ACCOUNT_NOT_FOUND", "Không tìm thấy Riot ID. Hãy kiểm tra Game name và Tag line.");
+        throw new ApiError(422, "RIOT_ACCOUNT_NOT_FOUND", "Không tìm thấy Riot ID. Hãy kiểm tra Riot ID (name#tag).");
       throw error;
     }
     if (input.puuid && input.puuid !== identity.puuid)

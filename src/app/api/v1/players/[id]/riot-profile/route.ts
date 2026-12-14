@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { NextRequest } from "next/server";
 import { api, json, readMutation, validate } from "@/lib/api";
 import { getDb } from "@/lib/db";
-import { requireCoach } from "@/modules/auth/session";
+import { requireResourceCoach as requireCoach } from "@/modules/auth/resource-session";
 import { refreshRiotProfile } from "@/modules/players/riot-profile";
 
 export function POST(request: NextRequest, ctx: RouteContext<"/api/v1/players/[id]/riot-profile">) {

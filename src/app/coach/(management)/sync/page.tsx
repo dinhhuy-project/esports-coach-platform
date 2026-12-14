@@ -8,7 +8,7 @@ export default async function SyncPage() {
   const { id: ownerId } = await pageCoach();
   const db = getDb();
   const [players, catalog] = await Promise.all([
-    db.player.findMany({ where: { ownerId }, select: { id: true, displayName: true, gameName: true, tagLine: true, platform: true },
+    db.player.findMany({ where: { OR:[{ownerId},{rosters:{some:{activeTo:null,team:{coachId:ownerId}}}}] }, select: { id: true, displayName: true, gameName: true, tagLine: true, platform: true },
       orderBy: [{ displayName: "asc" }, { id: "asc" }] }),
     db.champion.groupBy({ by: ["catalogVersion"], _count: true, orderBy: { catalogVersion: "desc" } }),
   ]);

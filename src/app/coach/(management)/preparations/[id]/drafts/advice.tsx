@@ -98,7 +98,7 @@ export function AdvicePanel({
         ))}
       </details>
       <small>
-        {version} · Nhãn biên tập {tagVersion} · {context.source} · Solo/Duo · Patch dữ liệu{" "}
+        {version} · Nhãn biên tập {tagVersion} · {context.source} · {context.queue===440?"Linh hoạt":"Solo/Duo"} · Patch dữ liệu{" "}
         {context.patch ?? "tất cả"} · Đội nhà {formatDateTime(context.asOf)}
         {context.scoutingAt && " · Đối thủ " + formatDateTime(context.scoutingAt)}. Điểm gợi ý dùng các thành phần có dữ liệu.
       </small>

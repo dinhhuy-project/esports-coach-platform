@@ -1,3 +1,4 @@
+import {boundedMatchWindow} from "@/config/match-window";
 import {
   algorithmVersion,
   aggressionWeights,
@@ -153,8 +154,9 @@ function pool(games: MatchEvidence[]): Profile["pool"] {
 }
 export function calculateProfiles(input: Game[], filters: Filters, asOf: string): Profile[] {
   const cutoff = Date.parse(asOf);
-  if (!Number.isFinite(cutoff) || !Number.isInteger(filters.limit) || filters.limit < 1 || filters.limit > 50)
+  if (!Number.isFinite(cutoff) || !Number.isInteger(filters.limit) || filters.limit < 1)
     throw new RangeError("Invalid analysis window");
+  filters={...filters,limit:boundedMatchWindow(filters.limit)};
   const candidates = input
     .flatMap((game) => {
       const self = game.slots.find((p) => p.slot === game.ownSlot);

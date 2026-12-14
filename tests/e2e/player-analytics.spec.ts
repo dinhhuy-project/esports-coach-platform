@@ -145,14 +145,14 @@ test("calculates, persists and navigates Flex evidence on desktop and mobile", a
     await page.reload();
     await expect(pool.getByText(/HLV · Nhận xét mẫu/)).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    const labelFits = await page.locator(".style-radar").evaluate((chart) => {
+    // ResponsiveContainer updates in ResizeObserver after viewport resize.
+    await expect.poll(() => page.locator(".style-radar").evaluate((chart) => {
       const boundary = chart.getBoundingClientRect();
       return Array.from(chart.querySelectorAll("text")).every((node) => {
         const box = node.getBoundingClientRect();
         return box.left >= boundary.left && box.right <= boundary.right;
       });
-    });
-    expect(labelFits).toBe(true);
+    })).toBe(true);
     await page.screenshot({ path: info.outputPath("analytics-mobile.png"), fullPage: true });
     await card.screenshot({path:info.outputPath("performance-mobile.png")});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

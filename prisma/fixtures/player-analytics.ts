@@ -1,3 +1,4 @@
+import {matchWindow} from "@/config/match-window";
 import { roles, type Role } from "../../src/config/player-analytics";
 import type { Frame, Game, Stats } from "../../src/engines/player/types";
 
@@ -58,4 +59,4 @@ export function analyticsGame(index = 0, role: Role = "TOP", anchor = cutoff): G
     frames,
   };
 }
-export const demoFilter = { source: "DEMO" as const, patch: null, limit: 50 };
+export const demoFilter = { source: "DEMO" as const, patch: null, limit: matchWindow };

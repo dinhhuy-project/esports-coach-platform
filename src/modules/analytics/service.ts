@@ -1,10 +1,11 @@
+import {boundedMatchWindow,matchWindow} from "@/config/match-window";
 import "server-only";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { z } from "zod";
 import { type Role } from "@/config/player-analytics";
 import { rankedOverview } from "@/engines/player/overview";
 import { calculateProfiles } from "@/engines/player/profile";
-import { profileSchema, timelinePayload, type Filters, type Game, type Source, type RankedQueue } from "@/engines/player/types";
+import { profileSchema, timelinePayload, type Filters, type Game, type Profile, type Source, type RankedQueue } from "@/engines/player/types";
 import { statsSchema } from "@/integrations/riot/contracts";
 import { playerMissing } from "@/modules/players/service";
 import { ApiError } from "@/lib/api";
@@ -27,7 +28,7 @@ export async function loadGames(
       AND m.source=${filters.source}::"MatchSource" AND m.queue_id=${filters.queueId ?? 420} AND m.duration_seconds>=300
       AND m.played_at<=${asOf} AND m.played_at + m.duration_seconds * interval '1 second' <= ${asOf}
       ${filters.patch ? Prisma.sql`AND m.patch=${filters.patch}` : Prisma.empty}
-    ORDER BY m.played_at DESC, m.external_match_id COLLATE "C" ASC LIMIT ${filters.limit}`;
+    ORDER BY m.played_at DESC, m.external_match_id COLLATE "C" ASC LIMIT ${boundedMatchWindow(filters.limit)}`;
   const ownSlots = new Map(rows.map((r) => [r.id, r.slot]));
   const matches = await tx.match.findMany({
     where: { ownerId, id: { in: [...ownSlots.keys()] } },
@@ -102,6 +103,7 @@ export class AnalyticsService {
     }
   }
   async refresh(ownerId: string, playerId: string, filters: Filters) {
+    filters={...filters,limit:boundedMatchWindow(filters.limit)};
     return this.write(ownerId, playerId, async (tx) => {
       const asOf = new Date();
       const games = await loadGames(tx, ownerId, playerId, filters, asOf);
@@ -125,7 +127,11 @@ export class AnalyticsService {
       orderBy: { role: "asc" },
       select: { profile: true, overrides: true },
     });
-    const parsed = rows.map((row) => ({ ...row, profile: profileSchema.parse(row.profile) }));
+    const parsed=await this.db.$transaction(async tx=>{
+      const cache=new Map<string,Profile[]>(),result=[];
+      for(const row of rows)result.push({...row,profile:await currentWindowProfile(tx,ownerId,playerId,profileSchema.parse(row.profile),cache)});
+      return result;
+    },{isolationLevel:"RepeatableRead",timeout:30000});
     return {
       overview: rankedOverview(parsed.map((r) => r.profile)),
       profiles: parsed.filter((r) => !role || r.profile.role === role).map((row) => {
@@ -161,4 +167,17 @@ export class AnalyticsService {
       return { decision };
     });
   }
+}
+
+// Rebuild oversized caches from raw games at their original cutoff; do not truncate aggregates.
+export async function currentWindowProfile(tx:Prisma.TransactionClient,ownerId:string,playerId:string,p:Profile,cache:Map<string,Profile[]>){
+ if(p.limit<=matchWindow)return p;
+ const key=JSON.stringify([playerId,p.source,p.queueId,p.patch,p.asOf]);
+ let profiles=cache.get(key);
+ if(!profiles){
+  const filters={source:p.source,queueId:p.queueId,patch:p.patch,limit:matchWindow};
+  profiles=calculateProfiles(await loadGames(tx,ownerId,playerId,filters,new Date(p.asOf)),filters,p.asOf);
+  cache.set(key,profiles);
+ }
+ return profiles.find(x=>x.role===p.role)!;
 }

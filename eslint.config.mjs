@@ -5,5 +5,6 @@ import nextTypescript from "eslint-config-next/typescript";
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
-  globalIgnores([".next/**", "next-env.d.ts", "src/generated/**", "test-results/**", "playwright-report/**"]),
+  // Tool-generated, Git-ignored runtime cache is not application source.
+  globalIgnores([".github/modernize/.runtime/**", ".next/**", "next-env.d.ts", "src/generated/**", "test-results/**", "playwright-report/**"]),
 ]);

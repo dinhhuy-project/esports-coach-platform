@@ -4,6 +4,9 @@ import { objectives } from "@/config/lineup";
 import { pairKey, pairMatrix, pairScore, type SharedGame } from "@/engines/lineup/synergy";
 import { generate, ranked, comparison } from "@/engines/lineup/generate";
 import { squad, profile } from "../fixtures/lineup";
+it("rejects generating fresh lineups from a legacy oversized context",()=>{
+  expect(()=>generate({...squad(),limit:50})).toThrow("current match window");
+});
 it("canonicalizes 15 pairs and counts only distinct same-side games in the assigned roles", () => {
   const ctx = squad(),
     [top, jg] = ctx.members;
@@ -163,4 +166,15 @@ it("recalculates ten pairs per assignment, supports common winners and explains 
   expect(winner.dimensions.synergy.score!).toBeGreaterThan(other.dimensions.synergy.score!);
   const ties = generate(squad()).options;
   expect(ranked(ties.reverse(), "CONTROL")[0].starters.TOP).toBe("p0");
+});
+
+it("uses only twenty most recent distinct shared games even when more observations are supplied",()=>{
+ const [top,jg]=squad().members;
+ const games:SharedGame[]=Array.from({length:35},(_,i)=>({
+  id:"window"+i,at:new Date(Date.UTC(2026,10,30-i)).toISOString(),winner:i<20?"BLUE":"RED",
+  slots:[{slot:1,id:top.id,role:"TOP",side:"BLUE"},{slot:2,id:jg.id,role:"JUNGLE",side:"BLUE"}],credits:[],
+ }));
+ const result=pairScore(top,"TOP",jg,"JUNGLE",games.reverse());
+ expect(result).toMatchObject({games:20,wins:20,results:20});
+ expect(result.matchIds).toEqual(Array.from({length:20},(_,i)=>"window"+i).sort());
 });

@@ -179,3 +179,21 @@ it("restricts evidence and overrides to the owner, preserves the coach decision 
     db.playerRoleProfile.updateMany({ where: { playerId: player }, data: { ownerId: other } }),
   ).rejects.toMatchObject({ code: "P2003" });
 });
+
+it("recomputes an oversized cache from the latest twenty raw matches without changing its stored evidence",async()=>{
+ const ownerId=await workspace(),playerId=await seedAnalyticsDemo(db,ownerId);
+ await service.refresh(ownerId,playerId,{...demoFilter});
+ const first=await db.match.findFirstOrThrow({where:{ownerId,participants:{some:{playerId,role:"TOP"}}},include:{participants:true}});
+ for(let i=0;i<15;i++){
+  const m=await db.match.create({data:{ownerId,externalMatchId:"WINDOW_OLD_"+i,source:"DEMO",queueId:420,patch:first.patch,durationSeconds:first.durationSeconds,winningSide:"RED",playedAt:new Date(Date.UTC(2020,0,i+1))}});
+  await db.matchParticipant.createMany({data:first.participants.map(p=>({ownerId,matchId:m.id,participantSlot:p.participantSlot,playerId:p.playerId,externalPuuid:p.externalPuuid,side:p.side,role:p.role,championId:p.championId,stats:p.stats!}))});
+ }
+ const rows=await db.playerRoleProfile.findMany({where:{ownerId,playerId}});
+ for(const row of rows)await db.playerRoleProfile.update({where:{playerId_role_source_queueId:{playerId,role:row.role,source:row.source,queueId:row.queueId}},data:{profile:{...row.profile as object,limit:50,sample:27,valid:27,performance:99}}});
+ const view=await service.read(ownerId,playerId,"DEMO");
+ expect(view.profiles.reduce((n,p)=>n+p.sample,0)).toBe(20);
+ expect(view.profiles.every(p=>p.limit===20)).toBe(true);
+ expect(view.profiles.find(p=>p.role==="TOP")).toMatchObject({sample:15});
+ expect(view.profiles.find(p=>p.role==="TOP")?.performance).not.toBe(99);
+ expect((await db.playerRoleProfile.findFirstOrThrow({where:{ownerId,playerId}})).profile).toMatchObject({limit:50,sample:27,performance:99});
+},20000);

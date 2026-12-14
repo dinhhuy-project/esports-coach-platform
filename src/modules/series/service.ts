@@ -1,3 +1,4 @@
+import { tournamentContext } from "@/modules/tournaments/contracts";
 import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { catalogSchema, DraftRuleError } from "@/engines/draft/standard";
@@ -61,7 +62,7 @@ export async function loadSeries(
     currentRevision: row.revision,
     bestOf,
     games,
-    source: confirmationSchema.pick({ source: true }).parse(row.preparation.confirmation).source,
+    source: confirmationSchema.parse(row.preparation.confirmation).source,
     catalog: catalogSchema.parse(row.catalog),
     recordedAt: h.createdAt.toISOString(),
   };
@@ -103,11 +104,15 @@ export class SeriesService {
     return this.db.$transaction(async (tx) => {
       const prep = await tx.matchupPreparation.findFirst({
         where: { id: preparationId, ownerId },
-        select: { confirmation: true, selectedId: true },
+        select: { confirmation: true, selectedId: true, tournamentContext: true },
       });
       if (!prep) throw missing();
       if (!prep.selectedId || !prep.confirmation)
         throw new ApiError(409, "LINEUP_REQUIRED", "Cần chốt đội hình trước khi tạo series.");
+      if (!prep.tournamentContext) throw new ApiError(409,"LEGACY_PREPARATION","Tạo hồ sơ mới từ giải để tiếp tục.");
+      const rules = tournamentContext.parse(prep.tournamentContext).rules;
+      if (rules && (rules.draftMode !== "FEARLESS" || rules.bestOf !== bestOf))
+        throw new ApiError(409, "TOURNAMENT_SERIES_RULE", "BO và kiểu draft phải theo quy tắc giải.");
       const lineup = confirmationSchema.parse(prep.confirmation);
       if (lineup.optionId !== prep.selectedId || lineup.preparationId !== preparationId)
         throw new ApiError(409, "INVALID_LINEUP", "Đội hình không khớp hồ sơ.");

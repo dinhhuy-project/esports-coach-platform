@@ -1,3 +1,4 @@
+import {matchWindow,legacyMatchWindow} from "@/config/match-window";
 import { z } from "zod";
 import { roles } from "@/config/player-analytics";
 import { categories, rankedQueue } from "@/engines/player/types";
@@ -12,7 +13,7 @@ export const analyzeInput = z.strictObject({
     .regex(/^\d{1,3}\.\d{1,3}$/)
     .nullable()
     .default(null),
-  limit: z.number().int().min(30).max(50).default(50),
+  limit: z.number().int().min(1).max(matchWindow).default(matchWindow),
 });
 export const profileQuery = z.strictObject({
   source,
@@ -38,3 +39,6 @@ export const decisionsSchema = z.record(
   }),
 );
 export type Decisions = z.infer<typeof decisionsSchema>;
+
+// Preserve the window recorded in immutable historical reports.
+export const storedAnalyzeInput=analyzeInput.extend({limit:z.number().int().min(1).max(legacyMatchWindow)});

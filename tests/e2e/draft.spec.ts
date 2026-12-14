@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -30,9 +31,11 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
     ).toBe(401);
     expect((await post("/api/v1/auth/login", { email, password })).status()).toBe(200);
     const { opponentId } = await seedScoutingDemo(db, home.coachId);
-    await page.goto("/coach/preparations", {waitUntil:"domcontentloaded"});
-    await page.getByLabel("Đội đối thủ", { exact: true }).selectOption(opponentId);
-    await expect(page.getByLabel("Đội đối thủ", { exact: true })).toHaveValue(opponentId);
+    const registration = await fixtureTournament(db,home.coachId,home.teamId,opponentId);
+    await page.goto("/coach/preparations?tournament="+registration.tournamentId, {waitUntil:"domcontentloaded"});
+    await page.getByRole("button",{name:"Tạo hồ sơ chuẩn bị",exact:true}).click();
+    await page.getByRole("combobox", { name:"Đội đối thủ đã đăng ký", exact: true }).selectOption(opponentId);
+    await expect(page.getByRole("combobox", { name:"Đội đối thủ đã đăng ký", exact: true })).toHaveValue(opponentId);
     await page.getByRole("button", { name: "Bắt đầu chuẩn bị trận" }).click();
     await expect(page.getByRole("heading", { name: "Dữ liệu tuyển thủ hai đội" })).toBeVisible();
     const prep = page.url().split("/").pop()!;
@@ -72,8 +75,9 @@ test("plays, reloads, assigns and confirms a Standard scenario on the studio boa
     );
     await page.goto("/coach/preparations/" + prep + "/tactics");
     await page.getByRole("link", { name: "Mở Draft Studio" }).click();
+    await page.locator('button[aria-haspopup="dialog"]').filter({hasText:"Tạo draft Standard"}).click();
     await page.getByLabel("Bên đội nhà").selectOption("RED");
-    await page.getByRole("button", { name: "Tạo draft Standard" }).click();
+    await page.getByRole("dialog",{name:"Tạo draft Standard",exact:true}).getByRole("button", { name: "Tạo draft Standard", exact: true }).click();
     const title = (s: string) => page.getByRole("heading", { name: s, exact: true });
     await expect(title("Lượt 1/20 · Cấm · Xanh")).toBeVisible();
     const id = new URL(page.url()).searchParams.get("draft")!;

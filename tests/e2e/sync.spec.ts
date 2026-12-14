@@ -24,12 +24,17 @@ test("creates a private VN sync, displays missing credentials, and isolates jobs
     await page.getByRole("link", { name: "Fixture Sync" }).click();
     await expect(page.getByRole("region", { name: "Hạng Solo/Duo", exact: true }).getByText("Chưa đồng bộ hạng.")).toBeVisible();
     await expect(page.getByRole("img", { name: "Chưa có ảnh đại diện Riot" })).toBeVisible();
+    const syncPanel=page.locator("section").filter({has:page.getByRole("heading",{name:"Đồng bộ Riot",exact:true})});
+    await expect(syncPanel.getByRole("combobox")).toHaveCount(0);
+    const starting=page.waitForRequest(r=>r.url().endsWith("/api/v1/sync/jobs")&&r.method()==="POST");
     await page.getByRole("button", { name: "Đồng bộ lịch sử Riot" }).click();
+    expect((await starting).postDataJSON()).toMatchObject({count:20,queueId:420});
     await expect(page.getByText("Đồng bộ thất bại", { exact: true })).toBeVisible();
     await expect(page.getByText("Mã đồng bộ · RIOT_KEY_MISSING")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("button", { name: "Thử lại từ điểm đã lưu" })).toBeVisible();
     const job = await db.syncJob.findFirstOrThrow({ where: { ownerId: owners[0], playerId: p.id } });
+    expect(job.requestedCount).toBe(20);
     expect((await page.request.get("/api/v1/sync/jobs/" + job.id)).status()).toBe(200);
     const path = "/api/v1/sync/jobs/" + job.id;
     expect((await other.get(path)).status()).toBe(404);
@@ -50,6 +55,8 @@ test("creates a private VN sync, displays missing credentials, and isolates jobs
     await page.reload();
     await expect(page.getByText("Đã xử lý 0 / 0 trận · Đã lưu 0")).toBeVisible();
     await expect.poll(() => db.playerRoleProfile.count({where:{playerId:p.id,source:"RIOT",queueId:420}})).toBe(5);
+    const profile=await db.playerRoleProfile.findFirstOrThrow({where:{playerId:p.id,source:"RIOT",queueId:420}});
+    expect(profile.profile).toMatchObject({limit:20,queueId:420});
     // Explicit offline match fixtures for both queue tabs and their real champion images.
     await db.champion.createMany({ data: [
       { id: 266, name: "Aatrox", slug: "Aatrox", catalogVersion: "16.24.1" },
@@ -99,6 +106,32 @@ test("creates a private VN sync, displays missing credentials, and isolates jobs
     await expect.poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await flex.click();
     await expect(flex).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "Trận Linh hoạt đã nhập gần nhất" })).toBeVisible();
+    await expect(syncPanel.getByRole("combobox")).toHaveCount(0);
+    await expect(syncPanel.getByText("Chưa đồng bộ Linh hoạt.",{exact:true})).toBeVisible();
+    await expect(syncPanel.getByText(/Queue 420/)).toHaveCount(0);
+    await expect(syncPanel.getByText("Hoàn tất",{exact:true})).toHaveCount(0);
+    await expect(syncPanel.getByRole("button",{name:"Thử lại từ điểm đã lưu"})).toHaveCount(0);
+    const flexStarting=page.waitForResponse(r=>r.url().endsWith("/api/v1/sync/jobs")&&r.request().method()==="POST");
+    await page.getByRole("button",{name:"Đồng bộ lịch sử Riot",exact:true}).click();
+    const flexResponse=await flexStarting;
+    expect(flexResponse.request().postDataJSON()).toMatchObject({count:20,queueId:440});
+    expect((await flexResponse.json()).job).toMatchObject({requestedCount:20,queueId:440});
+    await expect(page.getByText("Đồng bộ thất bại",{exact:true})).toBeVisible();
+    await expect(syncPanel.getByText(/Queue 440/)).toBeVisible();
+    await solo.click();
+    await expect(solo).toHaveAttribute("aria-current","page");
+    await expect(syncPanel.getByText("Hoàn tất",{exact:true})).toBeVisible();
+    await expect(syncPanel.getByText(/Queue 440/)).toHaveCount(0);
+    await page.reload();
+    await expect(syncPanel.getByText(/Queue 420/)).toBeVisible();
+    await expect(syncPanel.getByText("Đồng bộ thất bại",{exact:true})).toHaveCount(0);
+    await flex.click();
+    await expect(flex).toHaveAttribute("aria-current", "page");
+    await page.reload();
+    await expect(syncPanel.getByText(/Queue 440/)).toBeVisible();
+    await expect(syncPanel.getByText("Đồng bộ thất bại",{exact:true})).toBeVisible();
+    await expect(syncPanel.getByText(/Queue 420/)).toHaveCount(0);
     await expect(solo).not.toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { name: "Trận Linh hoạt đã nhập gần nhất" })).toBeVisible();
     await expect(image).toHaveAttribute("src", "/draft/16.24.1/3.png");

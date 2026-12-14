@@ -1,0 +1,6 @@
+# Planning template only. Do not start publicly without explicit approval.
+# Replace the placeholder after DNS, HTTPS, firewall and backup checks.
+coach.example.invalid {
+  reverse_proxy 127.0.0.1:4180
+  header Strict-Transport-Security "max-age=31536000"
+}

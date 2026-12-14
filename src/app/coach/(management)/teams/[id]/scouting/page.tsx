@@ -1,3 +1,6 @@
+import { BackButton } from "../../../back-button";
+import {matchWindow} from "@/config/match-window";
+import { resourceOwner } from "@/modules/auth/authorization";
 import { formatDateTime } from "@/lib/datetime";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,22 +18,23 @@ export default async function ScoutingPage({
 }: PageProps<"/coach/teams/[id]/scouting">) {
   const { id } = await params,
     query = await searchParams;
-  const opponent = await ownedPage(id, readTeam);
-  if (opponent.kind !== "OPPONENT") notFound();
+  await ownedPage(id, readTeam, "team");
+
   const selection = z.object({ report: z.uuid().optional(), prep: z.uuid().optional() }).safeParse(query);
   if (!selection.success) notFound();
+  const actor=await pageCoach();
   const db = getDb(),
-    ownerId = (await pageCoach()).id,
+    ownerId = selection.data.prep ? await resourceOwner(await pageCoach(), "preparation", selection.data.prep, "read") : (await pageCoach()).id,
     where = { ownerId, opponentId: id };
   const [history, preps] = await Promise.all([
     db.scoutingReport.findMany({
-      where,
+      where:{...where,...(actor.role==="ADMIN"?{}:{OR:[{preparedForTeam:{coachId:actor.id}},{preparedForTeamId:null,ownerId:actor.id},{preparations:{some:{home:{coachId:actor.id}}}}]})},
       orderBy: [{ computedAt: "desc" }, { id: "asc" }],
       take: 20,
       select: { id: true, computedAt: true },
     }),
     db.matchupPreparation.findMany({
-      where,
+      where:{...where,...(actor.role==="ADMIN"?{}:{home:{coachId:actor.id}})},
       orderBy: { createdAt: "desc" },
       select: { id: true, teamId: true, createdAt: true, scoutingId: true, home: { select: { name: true } } },
     }),
@@ -39,14 +43,12 @@ export default async function ScoutingPage({
   if (selection.data.prep && !prep) notFound();
   const reportId = selection.data.report ?? prep?.scoutingId ?? history[0]?.id ?? null;
   const report = reportId
-    ? await ownedPage(reportId, (owner, r) => new ScoutingService(db).read(owner, id, r))
+    ? await ownedPage(reportId, (owner, r) => new ScoutingService(db).read(owner, id, r), "report")
     : null;
   return (
     <div className="scouting stack">
-      <header>
-        <Link href={"/coach/teams/" + id}>← {opponent.name}</Link>
+      <header><BackButton href={prep ? "/coach/preparations/" + prep.id : "/coach/teams/" + id} />
         <h1>Báo cáo đối thủ</h1>
-        {prep && <p><Link href={"/coach/preparations/"+prep.id}>Tiến độ chuẩn bị trận →</Link></p>}
       </header>
       <ScoutingActions
         key={reportId}
@@ -54,7 +56,7 @@ export default async function ScoutingPage({
         reportId={reportId}
         prep={prep?.id ?? null}
         source={report?.filters.source ?? "RIOT"}
-        limit={report?.filters.limit ?? 50}
+        limit={Math.min(report?.filters.limit ?? matchWindow,matchWindow)}
         patch={report?.filters.patch ?? null}
         preparations={preps.map((p) => ({
           id: p.id,
@@ -66,9 +68,6 @@ export default async function ScoutingPage({
         <ReportView report={report} />
       ) : (
         <p className="panel">Chưa có báo cáo. Chọn nguồn và tạo báo cáo từ lịch sử đã đồng bộ.</p>
-      )}
-      {prep && (
-        <Link href={"/coach/teams/" + prep.teamId + "/lineups?prep=" + prep.id}>Quay lại hồ sơ chuẩn bị</Link>
       )}
       {history.length > 0 && (
         <details className="panel">

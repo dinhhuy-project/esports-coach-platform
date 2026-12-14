@@ -6,13 +6,14 @@ export default defineConfig({
   test: {
     projects: [
       { extends: true, test: { name: "unit", include: ["tests/unit/**/*.test.ts"] } },
-      // Integration files share one PostgreSQL service; race tests still run competing transactions.
+      // Share one PostgreSQL service and bound password-hashing/fixture load.
+      // Race tests still run competing transactions within each file.
       {
         extends: true,
         test: {
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
-          maxWorkers: 4,
+          maxWorkers: 1,
           sequence: { groupOrder: 1 },
         },
       },

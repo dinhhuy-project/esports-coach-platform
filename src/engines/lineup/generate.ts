@@ -1,3 +1,4 @@
+import {matchWindow} from "@/config/match-window";
 import { roles, minimumCoverage, type Role } from "@/config/player-analytics";
 import { dimensions, objectives, minimumRoleGames, type Objective } from "@/config/lineup";
 import { byKey, composite, round } from "@/engines/player/math";
@@ -82,6 +83,8 @@ function evaluate(ctx: LineupContext, starters: Record<Role, string>, bench: str
   };
 }
 export function generate(ctx: LineupContext): { options: Option[]; reason: string | null } {
+  if(ctx.limit>matchWindow || ctx.members.some(m=>Object.values(m.profiles).some(p=>p && p.limit>matchWindow)))
+    throw new RangeError("Regenerate lineup evidence with the current match window.");
   const members = [...ctx.members].sort((a, b) => (a.id < b.id ? -1 : 1));
   if (members.length !== 6 || new Set(members.map((p) => p.id)).size !== 6)
     return { options: [], reason: "Cần đúng sáu cầu thủ khác nhau trong đội nhà." };

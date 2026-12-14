@@ -11,15 +11,18 @@ it("routes known VN accounts, ranks and matches independently; encodes Riot IDs"
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ puuid: "ok" }))
     .mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(Response.json([]));
   const client = new RiotClient(gate(), "fixture-key", fetcher);
-  await client.account("VN2", "Tú An", "VN2"); await client.rank("VN2", "ok"); await client.ids("VN2", "ok", 30);
+  await client.account("VN2", "Tú An", "VN2"); await client.rank("VN2", "ok"); await client.ids("VN2", "ok", 20);
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     "https://asia.api.riotgames.com/riot/account/v1/accounts/by-riot-id/T%C3%BA%20An/VN2",
     "https://vn2.api.riotgames.com/lol/league/v4/entries/by-puuid/ok",
-    "https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=420&start=0&count=30",
+    "https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=420&start=0&count=20",
   ]);
   fetcher.mockResolvedValueOnce(Response.json([]));
-  await client.ids("VN2","ok",30,440);
-  expect(fetcher.mock.calls.at(-1)?.[0]).toBe("https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=440&start=0&count=30");
+  await client.ids("VN2","ok",20,440);
+  expect(fetcher.mock.calls.at(-1)?.[0]).toBe("https://sea.api.riotgames.com/lol/match/v5/matches/by-puuid/ok/ids?queue=440&start=0&count=20");
+  fetcher.mockResolvedValueOnce(Response.json([]));
+  await client.ids("VN2","ok",100);
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain("&count=20");
   expect(() => routing("UNKNOWN")).toThrow("UNSUPPORTED_PLATFORM");
 });
 

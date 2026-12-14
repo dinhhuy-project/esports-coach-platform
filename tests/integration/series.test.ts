@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { beforeAll, afterAll, expect, it, vi } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -18,7 +19,7 @@ const series = new SeriesService(db),
   lineups = new LineupService(db),
   tactics = new TacticalService(db);
 const owners: string[] = [];
-let owner: string, other: string, prep: string, another: string;
+let owner: string, other: string, prep: string, another: string, fixtureTeamId: string;
 beforeAll(async () => {
   for (let i = 0; i < 2; i++)
     owners.push(
@@ -32,9 +33,10 @@ beforeAll(async () => {
   const team = await db.team.create({
     data: { ownerId: owner, kind: "HOME", region: "VN", name: "Series DEMO" },
   });
+  fixtureTeamId=team.id;
   await seedLineupDemo(db, owner, team.id);
   for (let i = 0; i < 2; i++) {
-    const p = await lineups.create(owner, { teamId: team.id, opponentId: null });
+    const p = await lineups.create(owner, await fixtureTournament(db, owner, team.id, null, {draftMode:"FEARLESS",bestOf:i?1:5}));
     await lineups.generate(owner, p.id, { source: "DEMO", expectedRevision: 0, locks: {}, patch: null });
     await lineups.confirm(owner, (await lineups.read(owner, p.id)).options[0].id, 1);
     if (!i) prep = p.id;
@@ -105,6 +107,9 @@ it("scopes series and snapshots, serializes duplicate registrations and reaches 
   expect((await series.read(owner, one.id)).games).toEqual([]);
 });
 it("uses actuals from both sides for all turns, invalidates dependent confirmed drafts without overwriting them", async () => {
+  const p = await lineups.create(owner, await fixtureTournament(db, owner, fixtureTeamId, null, {draftMode:"FEARLESS",bestOf:3}));
+  prep=p.id; await lineups.generate(owner,prep,{source:"DEMO",patch:null,expectedRevision:0,locks:{}});
+  await lineups.confirm(owner,(await lineups.read(owner,prep)).options[0].id,1);
   let s = await series.create(owner, prep, 3);
   const initial = await drafts.create(owner, prep, "BLUE", context(s, 1));
   s = await series.record(owner, s.id, 1, input(s, 0));
@@ -163,6 +168,9 @@ it("uses actuals from both sides for all turns, invalidates dependent confirmed 
 }, 20000);
 
 it("preserves the final Fearless sheet and its original lock reasons after a correction", async () => {
+  const p = await lineups.create(owner, await fixtureTournament(db, owner, fixtureTeamId, null, {draftMode:"FEARLESS",bestOf:3}));
+  another=p.id; await lineups.generate(owner,another,{source:"DEMO",patch:null,expectedRevision:0,locks:{}});
+  await lineups.confirm(owner,(await lineups.read(owner,another)).options[0].id,1);
   let s = await series.create(owner, another, 3);
   s = await series.record(owner, s.id, 1, input(s, 0));
   let d = await drafts.create(owner, another, "BLUE", context(s, 2));

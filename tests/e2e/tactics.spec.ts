@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -28,7 +29,7 @@ test("generates four layers, edits coach instructions independently and reopens 
       ).status(),
     ).toBe(401);
     expect((await post("/api/v1/auth/login", credentials)).status()).toBe(200);
-    const created = await post("/api/v1/preparations", { teamId: home.teamId, opponentId });
+    const created = await post("/api/v1/preparations", await fixtureTournament(db,home.coachId,home.teamId,opponentId));
     expect(created.status()).toBe(201);
     const id = (await created.json()).id,
       api = "/api/v1/preparations/" + id;

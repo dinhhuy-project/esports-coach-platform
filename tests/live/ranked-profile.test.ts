@@ -26,7 +26,7 @@ it("reads the public VN player's account and independently imports one recent ma
         job = await sync.run(ownerId, job.id);
       }
       expect(["COMPLETED", "PARTIAL"], job.errorCode ?? job.status).toContain(job.status);
-      await profiles.refresh(ownerId, player.id, { source: "RIOT", queueId, patch: null, limit: 30 });
+      await profiles.refresh(ownerId, player.id, { source: "RIOT", queueId, patch: null, limit:20 });
       const { overview, profiles: snapshots } = await profiles.read(ownerId, player.id, "RIOT", undefined, 1, queueId);
       expect(snapshots.every((p) => p.queueId === queueId)).toBe(true);
       expect(overview.games).toBeLessThanOrEqual(job.stored);

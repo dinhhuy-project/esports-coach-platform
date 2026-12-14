@@ -1,0 +1,84 @@
+name: esports-coach-release
+x-app: &app
+  image: esports-coach:m11-local
+  build: .
+  init: true
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  environment: &app-env
+    DATABASE_URL: postgresql://coach_release:${RELEASE_DB_PASSWORD:?Run npm run release:init}@db:5432/esports_release
+    RIOT_API_KEY: ${RIOT_API_KEY:-}
+    # Jiti resolves the marker differently from Node; use the package's react-server export in these trusted CLI processes.
+    JITI_ALIAS: '{"server-only":"/app/node_modules/server-only/empty.js"}'
+    JITI_TSCONFIG_PATHS: "true"
+  networks: [backend, outbound]
+x-db: &db
+  image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+  environment:
+    POSTGRES_USER: postgres
+    POSTGRES_DB: esports_release
+    POSTGRES_PASSWORD: ${RELEASE_ADMIN_PASSWORD:?Run npm run release:init}
+    APP_DB_PASSWORD: ${RELEASE_DB_PASSWORD:?Run npm run release:init}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+  networks: [backend]
+services:
+  db:
+    <<: *db
+    volumes:
+      - release-data-v1:/var/lib/postgresql/data
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-role.sh:ro
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck: {disable: true}
+  app:
+    <<: *app
+    ports: ["127.0.0.1:4180:3000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  worker:
+    <<: *app
+    command: ["node", "--conditions=react-server", "node_modules/jiti/lib/jiti-cli.mjs", "scripts/sync-worker.ts"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "node", "scripts/healthcheck.mjs", "worker"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  seed:
+    <<: *app
+    profiles: [tools]
+    environment:
+      <<: *app-env
+      DEMO_EMAIL: ${DEMO_EMAIL:?Run npm run release:init}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run npm run release:init}
+    restart: "no"
+    command: ["node", "--conditions=react-server", "node_modules/jiti/lib/jiti-cli.mjs", "scripts/seed-release.ts"]
+    healthcheck: {disable: true}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  restore-db:
+    <<: *db
+    profiles: [recovery]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: esports_restore
+      POSTGRES_PASSWORD: ${RELEASE_ADMIN_PASSWORD:?Run npm run release:init}
+      APP_DB_PASSWORD: ${RELEASE_DB_PASSWORD:?Run npm run release:init}
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-role.sh:ro
+volumes:
+  release-data-v1:
+networks:
+  backend: {internal: true}
+  outbound:

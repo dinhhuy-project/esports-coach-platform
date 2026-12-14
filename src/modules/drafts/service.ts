@@ -1,3 +1,4 @@
+import { tournamentContext } from "@/modules/tournaments/contracts";
 import "server-only";
 import type { DraftPlan, Prisma, PrismaClient } from "@/generated/prisma/client";
 import { confirmationSchema } from "@/engines/lineup/types";
@@ -53,6 +54,7 @@ export class DraftService {
           where: { id: preparationId, ownerId },
           select: {
             teamId: true,
+            tournamentContext: true,
             confirmation: true,
             selectedId: true,
             scouting: { select: { id: true, evidence: true } },
@@ -68,6 +70,7 @@ export class DraftService {
         const lineup = prep.confirmation ? confirmationSchema.parse(prep.confirmation) : null;
         return {
           teamId: prep.teamId,
+          tournament: prep.tournamentContext ? tournamentContext.parse(prep.tournamentContext) : null,
           advice:
             draftId && lineup
               ? adviceContext(
@@ -99,11 +102,11 @@ export class DraftService {
   read(ownerId: string, id: string) {
     return this.db.$transaction((tx) => findDraft(tx, ownerId, id), { isolationLevel: "RepeatableRead" });
   }
-  create(ownerId: string, preparationId: string, ownSide: DraftSide, ctx?: SeriesContext) {
+  create(ownerId: string, preparationId: string, ownSide: DraftSide, ctx?: SeriesContext, gameNumber?: number) {
     return this.db.$transaction(async (tx) => {
       const prep = await tx.matchupPreparation.findFirst({
         where: { id: preparationId, ownerId },
-        select: { selectedId: true, confirmation: true },
+        select: { selectedId: true, confirmation: true, tournamentContext: true },
       });
       if (!prep) throw missing();
       if (!prep.selectedId || !prep.confirmation)
@@ -111,6 +114,12 @@ export class DraftService {
       const lineup = confirmationSchema.parse(prep.confirmation);
       if (lineup.optionId !== prep.selectedId || lineup.preparationId !== preparationId)
         throw new ApiError(409, "INVALID_LINEUP", "Bản xác nhận không khớp hồ sơ.");
+      if (!prep.tournamentContext) throw new ApiError(409,"LEGACY_PREPARATION","Tạo hồ sơ mới từ giải để tiếp tục.");
+      const rules = tournamentContext.parse(prep.tournamentContext).rules;
+      if (rules && ((rules.draftMode === "FEARLESS") !== Boolean(ctx)))
+        throw new ApiError(409, "TOURNAMENT_DRAFT_RULE", "Kiểu draft phải theo quy tắc giải.");
+      const game = ctx?.gameNumber ?? gameNumber ?? 1;
+      if (rules && game > rules.bestOf) throw new ApiError(409, "TOURNAMENT_GAME", "Ván đấu vượt BO của giải.");
       const series = ctx ? await draftSeries(tx, ownerId, preparationId, ctx) : null;
       const catalog = series?.catalog ?? (await catalogFor(tx, lineup.source));
       return decode(
@@ -122,7 +131,7 @@ export class DraftService {
             ownSide,
             ruleset: series ? fearlessVersion : standardVersion,
             seriesId: series?.id,
-            gameNumber: ctx?.gameNumber,
+            gameNumber: ctx?.gameNumber ?? (rules ? game : undefined),
             historyRevision: series?.revision,
             catalog,
             assignments: initialDraft().assignments,
@@ -175,7 +184,7 @@ export class DraftService {
                 ownSide: current.ownSide,
                 ruleset: current.ruleset,
                 seriesId: current.series?.id,
-                gameNumber: current.series?.gameNumber,
+                gameNumber: current.series?.gameNumber ?? current.gameNumber,
                 historyRevision: current.series?.historyRevision,
                 catalog: current.catalog,
                 assignments: next.assignments,

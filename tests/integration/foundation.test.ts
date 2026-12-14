@@ -91,7 +91,7 @@ it("enforces owner consistency on roster, jobs and historical participants", asy
   })).rejects.toMatchObject({ code: "P2003" });
 });
 
-it("admits only one writer for the last home slot and frees it when membership is archived", async () => {
+it("serializes duplicate roster slots, supports more than six members and preserves archived history", async () => {
   const players = await Promise.all(Array.from({ length: 7 }, () => player(owner.coachId)));
   await db.teamRoster.createMany({ data: players.slice(0, 5).map((p, i) => membership(p.id, i + 1)) });
   const contenders = players.slice(5);
@@ -102,12 +102,14 @@ it("admits only one writer for the last home slot and frees it when membership i
   expect(await db.teamRoster.count({ where: active })).toBe(6);
   const winner = await db.teamRoster.findFirstOrThrow({ where: { ...active, homeSlot: 6 } });
   const remaining = contenders.find((p) => p.id !== winner.playerId)!;
-  await expect(db.teamRoster.create({ data: membership(remaining.id, 7) })).rejects.toThrow();
+  await db.teamRoster.create({ data: membership(remaining.id, 7) });
+  expect(await db.teamRoster.count({ where: active })).toBe(7);
+  await db.teamRoster.updateMany({where:{teamId:owner.teamId,playerId:remaining.id,activeTo:null},data:{activeTo:new Date()}});
   await db.teamRoster.update({ where: { id: winner.id }, data: { activeTo: new Date() } });
   await expect(db.teamRoster.create({ data: membership(players[0].id, 6) })).rejects.toMatchObject({ code: "P2002" });
   await db.teamRoster.create({ data: membership(remaining.id, 6) });
   expect(await db.teamRoster.count({ where: active })).toBe(6);
-  expect(await db.teamRoster.count({ where: { teamId: owner.teamId } })).toBe(7);
+  expect(await db.teamRoster.count({ where: { teamId: owner.teamId } })).toBe(8);
 });
 
 it("accepts a variable opponent roster and requires distinct eligible roles including the primary role", async () => {

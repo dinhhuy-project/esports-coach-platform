@@ -100,6 +100,9 @@ export const planSchema = z.object({
   scoutingId: z.uuid().nullable(),
   home: z.object({
     source: confirmationSchema.shape.source,
+    queue:z.union([z.literal(420),z.literal(440)]).optional(),
+    flexEvidence:confirmationSchema.shape.flexEvidence,
+    coachNote:confirmationSchema.shape.coachNote,
     patch: z.string().nullable(),
     asOf: z.iso.datetime(),
     lineupVersion: z.string(),
@@ -110,7 +113,7 @@ export const planSchema = z.object({
       role,
       z.object({ id: z.string(), name: z.string(), profile: roleEvidence.nullable() }),
     ),
-    pairs: z.array(pairSchema).length(10),
+    pairs: z.array(pairSchema).max(10),
     dimensions: optionSchema.shape.dimensions,
     strengths: z.array(z.string()),
     weaknesses: z.array(z.string()),

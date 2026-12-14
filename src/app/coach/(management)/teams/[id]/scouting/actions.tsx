@@ -1,6 +1,8 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import {matchWindow} from "@/config/match-window";
 import { useRouter } from "next/navigation";
+import { CreationDialog, closeCreationDialog } from "../../../creation-dialog";
 type Prep = { id: string; name: string; linked: string | null };
 export function ScoutingActions({
   opponentId,
@@ -20,11 +22,14 @@ export function ScoutingActions({
   limit: number;
 }) {
   const router = useRouter();
+  const [attachError,setAttachError]=useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>, attach: boolean) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget),
+    const form=event.currentTarget;
+    setAttachError(attach);
+    const data = new FormData(form),
       selected = attach ? String(data.get("preparation")) : prep;
     setError("");
     setBusy(true);
@@ -34,7 +39,7 @@ export function ScoutingActions({
         : "/api/v1/opponents/" + opponentId + "/scout";
       const body = attach
         ? { reportId }
-        : { source: data.get("source"), patch: data.get("patch") || null, limit: Number(data.get("limit")) };
+        : { ...(prep ? {preparationId:prep} : {}), source: data.get("source"), patch: data.get("patch") || null, limit: Number(data.get("limit")) };
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -49,6 +54,7 @@ export function ScoutingActions({
         setError(result.error.message);
         return;
       }
+      if(!attach) closeCreationDialog(form);
       const query = new URLSearchParams({ report: attach ? reportId! : result.id });
       if (selected) query.set("prep", selected);
       router.push("?" + query.toString(), { scroll: false });
@@ -62,7 +68,7 @@ export function ScoutingActions({
   const available = preparations.filter((p) => !p.linked);
   return (
     <>
-      <form className="panel filters" onSubmit={(e) => submit(e, false)}>
+      <CreationDialog title="Tạo báo cáo"><form className="filters" onSubmit={(e) => submit(e, false)}>
         <label>
           Nguồn dữ liệu
           <select name="source" defaultValue={source}>
@@ -81,10 +87,10 @@ export function ScoutingActions({
         </label>
         <label>
           Giới hạn trận mỗi mẫu
-          <input name="limit" type="number" min={30} max={50} defaultValue={limit} required />
+          <input name="limit" type="number" min={1} max={matchWindow} defaultValue={Math.min(limit,matchWindow)} required />
         </label>
-        <button disabled={busy}>Tạo báo cáo</button>
-      </form>
+        <button disabled={busy}>{busy?"Đang tạo…":"Tạo báo cáo"}</button>
+      </form>{error&&!attachError&&<p role="alert">{error}</p>}</CreationDialog>
       {reportId && (
         <section className="panel">
           <h2>Lưu vào hồ sơ chuẩn bị</h2>
@@ -122,7 +128,7 @@ export function ScoutingActions({
         </section>
       )}
       {busy && <p role="status">Đang xử lý…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && attachError && <p role="alert">{error}</p>}
     </>
   );
 }

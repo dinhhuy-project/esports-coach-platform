@@ -1,3 +1,4 @@
+import { fixtureTournament } from "../fixtures/tournament-db";
 import "dotenv/config";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -31,8 +32,8 @@ beforeAll(async () => {
   teamId = (await db.team.create({ data: { ownerId: owner, kind: "HOME", region: "VN", name: "Đội DEMO" } }))
     .id;
   await seedLineupDemo(db, owner, teamId);
-  prepId = (await lineups.create(owner, { teamId, opponentId: null })).id;
-  otherPrep = (await lineups.create(owner, { teamId, opponentId: null })).id;
+  prepId = (await lineups.create(owner, await fixtureTournament(db, owner, teamId))).id;
+  otherPrep = (await lineups.create(owner, await fixtureTournament(db, owner, teamId))).id;
   await lineups.generate(owner, prepId, { source: "DEMO", expectedRevision: 0, locks: {}, patch: null });
   await lineups.confirm(owner, (await lineups.read(owner, prepId)).options[0].id, 1);
 }, 30000);

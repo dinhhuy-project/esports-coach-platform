@@ -248,6 +248,7 @@ export function evaluateTactics(
     scoutingId: scouting?.id ?? null,
     home: {
       source: lineup.source,
+      queue:lineup.queue,flexEvidence:lineup.flexEvidence,coachNote:lineup.coachNote,
       patch: lineup.patch,
       limit: lineup.limit,
       objective: lineup.objective,
@@ -314,7 +315,7 @@ export function annotateComposition(
             ownDepth +
             " tướng còn dùng được đã chơi từ 3 trận trong " +
             home.sample +
-            " trận Solo/Duo. " +
+            (plan.home.queue===440?" trận Linh hoạt. ":" trận Solo/Duo. ") +
             opponents[0].name +
             " có " +
             enemyDepth +
